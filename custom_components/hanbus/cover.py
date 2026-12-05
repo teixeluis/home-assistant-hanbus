@@ -5,13 +5,17 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.components.cover import CoverEntity, CoverEntityFeature, CoverState
-from homeassistant.const import CONF_COVERS, CONF_NAME, STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.const import (
+    CONF_UNIQUE_ID,
+    STATE_UNAVAILABLE,
+    STATE_UNKNOWN,
+    Platform,
+)
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
-from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
 
-from . import get_hub
+from . import HanbusConfigEntry
 from .const import (
     CALL_TYPE_COIL,
     CALL_TYPE_WRITE_COIL,
@@ -25,21 +29,25 @@ from .const import (
 )
 from .entity import ModbusBaseEntity
 from .modbus import ModbusHub
+from .validators import normalize_entity_config
 
 PARALLEL_UPDATES = 1
 
 
-async def async_setup_platform(
+async def async_setup_entry(
     hass: HomeAssistant,
-    config: ConfigType,
-    async_add_entities: AddEntitiesCallback,
-    discovery_info: DiscoveryInfoType | None = None,
+    config_entry: HanbusConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Read configuration and create Modbus cover."""
-    if discovery_info is None or not (covers := discovery_info[CONF_COVERS]):
-        return
-    hub = get_hub(hass, discovery_info[CONF_NAME])
-    async_add_entities(ModbusCover(hass, hub, config) for config in covers)
+    """Set up Modbus covers from a config entry."""
+    hub = config_entry.runtime_data
+    for subentry in config_entry.get_subentries_of_type(Platform.COVER.value):
+        entry = normalize_entity_config(Platform.COVER, dict(subentry.data))
+        if not entry.get(CONF_UNIQUE_ID):
+            entry[CONF_UNIQUE_ID] = f"{config_entry.entry_id}_{subentry.subentry_id}"
+        async_add_entities(
+            [ModbusCover(hass, hub, entry)], config_subentry_id=subentry.subentry_id
+        )
 
 
 class ModbusCover(ModbusBaseEntity, CoverEntity, RestoreEntity):

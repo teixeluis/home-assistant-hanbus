@@ -5,30 +5,32 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.components.fan import FanEntity, FanEntityFeature
-from homeassistant.const import CONF_NAME
+from homeassistant.const import CONF_UNIQUE_ID, Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from . import get_hub
-from .const import CONF_FANS
+from . import HanbusConfigEntry
 from .entity import ModbusToggleEntity
 from .modbus import ModbusHub
+from .validators import normalize_entity_config
 
 PARALLEL_UPDATES = 1
 
 
-async def async_setup_platform(
+async def async_setup_entry(
     hass: HomeAssistant,
-    config: ConfigType,
-    async_add_entities: AddEntitiesCallback,
-    discovery_info: DiscoveryInfoType | None = None,
+    config_entry: HanbusConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Read configuration and create Modbus fans."""
-    if discovery_info is None or not (fans := discovery_info[CONF_FANS]):
-        return
-    hub = get_hub(hass, discovery_info[CONF_NAME])
-    async_add_entities(ModbusFan(hass, hub, config) for config in fans)
+    """Set up Modbus fans from a config entry."""
+    hub = config_entry.runtime_data
+    for subentry in config_entry.get_subentries_of_type(Platform.FAN.value):
+        entry = normalize_entity_config(Platform.FAN, dict(subentry.data))
+        if not entry.get(CONF_UNIQUE_ID):
+            entry[CONF_UNIQUE_ID] = f"{config_entry.entry_id}_{subentry.subentry_id}"
+        async_add_entities(
+            [ModbusFan(hass, hub, entry)], config_subentry_id=subentry.subentry_id
+        )
 
 
 class ModbusFan(ModbusToggleEntity, FanEntity):

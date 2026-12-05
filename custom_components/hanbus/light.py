@@ -10,12 +10,11 @@ from homeassistant.components.light import (
     ColorMode,
     LightEntity,
 )
-from homeassistant.const import CONF_LIGHTS, CONF_NAME
+from homeassistant.const import CONF_UNIQUE_ID, Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from . import get_hub
+from . import HanbusConfigEntry
 from .const import (
     CALL_TYPE_REGISTER_HOLDING,
     CALL_TYPE_WRITE_REGISTER,
@@ -32,21 +31,25 @@ from .const import (
 )
 from .entity import ModbusToggleEntity
 from .modbus import ModbusHub
+from .validators import normalize_entity_config
 
 PARALLEL_UPDATES = 1
 
 
-async def async_setup_platform(
+async def async_setup_entry(
     hass: HomeAssistant,
-    config: ConfigType,
-    async_add_entities: AddEntitiesCallback,
-    discovery_info: DiscoveryInfoType | None = None,
+    config_entry: HanbusConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Read configuration and create Modbus lights."""
-    if discovery_info is None or not (lights := discovery_info[CONF_LIGHTS]):
-        return
-    hub = get_hub(hass, discovery_info[CONF_NAME])
-    async_add_entities(ModbusLight(hass, hub, config) for config in lights)
+    """Set up Modbus lights from a config entry."""
+    hub = config_entry.runtime_data
+    for subentry in config_entry.get_subentries_of_type(Platform.LIGHT.value):
+        entry = normalize_entity_config(Platform.LIGHT, dict(subentry.data))
+        if not entry.get(CONF_UNIQUE_ID):
+            entry[CONF_UNIQUE_ID] = f"{config_entry.entry_id}_{subentry.subentry_id}"
+        async_add_entities(
+            [ModbusLight(hass, hub, entry)], config_subentry_id=subentry.subentry_id
+        )
 
 
 class ModbusLight(ModbusToggleEntity, LightEntity):

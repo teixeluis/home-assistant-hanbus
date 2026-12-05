@@ -26,6 +26,7 @@ from homeassistant.const import (
     STATE_ON,
 )
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import Entity, ToggleEntity
 from homeassistant.helpers.event import async_call_later
@@ -62,6 +63,8 @@ from .const import (
     CONF_VIRTUAL_COUNT,
     CONF_WRITE_TYPE,
     CONF_ZERO_SUPPRESS,
+    DEFAULT_SCAN_INTERVAL,
+    DOMAIN,
     SIGNAL_STOP_ENTITY,
     DataType,
 )
@@ -79,7 +82,7 @@ class ModbusBaseEntity(Entity):
     def __init__(
         self, hass: HomeAssistant, hub: ModbusHub, entry: dict[str, Any]
     ) -> None:
-        """Initialize the Modbus binary sensor."""
+        """Initialize the Modbus base entity."""
 
         self._hub = hub
         if (conf_slave := entry.get(CONF_SLAVE)) is not None:
@@ -87,12 +90,19 @@ class ModbusBaseEntity(Entity):
         else:
             self._device_address = entry.get(CONF_DEVICE_ADDRESS, 1)
         self._address = int(entry[CONF_ADDRESS])
-        self._input_type = entry[CONF_INPUT_TYPE]
-        self._scan_interval = int(entry[CONF_SCAN_INTERVAL])
+        self._input_type = entry.get(CONF_INPUT_TYPE, "")
+        self._scan_interval = int(entry.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL))
         self._cancel_call: Callable[[], None] | None = None
+        self._stopped = False
         self._attr_unique_id = entry.get(CONF_UNIQUE_ID)
         self._attr_name = entry[CONF_NAME]
         self._attr_device_class = entry.get(CONF_DEVICE_CLASS)
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, hub.entry_id or hub.name)},
+            name=hub.name,
+            manufacturer="HANbus",
+            model=hub.config_type.upper(),
+        )
 
         self._min_value = entry.get(CONF_MIN_VALUE)
         self._max_value = entry.get(CONF_MAX_VALUE)
@@ -111,9 +121,14 @@ class ModbusBaseEntity(Entity):
         self, now: datetime | None = None, cancel_pending_update: bool = False
     ) -> None:
         """Update the entity state."""
+        if self._stopped:
+            return
         if cancel_pending_update and self._cancel_call:
             self._cancel_call()
+            self._cancel_call = None
         await self._async_update()
+        if self._stopped or not self.hass:
+            return
         self.async_write_ha_state()
         if self._scan_interval > 0:
             self._cancel_call = async_call_later(
@@ -130,6 +145,7 @@ class ModbusBaseEntity(Entity):
     def async_disable(self) -> None:
         """Remote stop entity."""
         _LOGGER.info(f"hold entity {self._attr_name}")
+        self._stopped = True
         if self._cancel_call:
             self._cancel_call()
             self._cancel_call = None
@@ -138,6 +154,8 @@ class ModbusBaseEntity(Entity):
     async def async_await_connection(self, _now: Any) -> None:
         """Wait for first connect."""
         await self._hub.event_connected.wait()
+        if self._stopped or not self.hass:
+            return
         await self.async_local_update(cancel_pending_update=True)
 
     async def async_base_added_to_hass(self) -> None:
@@ -151,6 +169,11 @@ class ModbusBaseEntity(Entity):
         )
         self.async_on_remove(
             async_dispatcher_connect(self.hass, SIGNAL_STOP_ENTITY, self.async_disable)
+        )
+        self.async_on_remove(
+            async_dispatcher_connect(
+                self.hass, f"{SIGNAL_STOP_ENTITY}_{self._hub.name}", self.async_disable
+            )
         )
 
 

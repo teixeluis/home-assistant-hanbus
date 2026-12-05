@@ -6,22 +6,22 @@ from typing import Any
 
 from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.const import (
-    CONF_BINARY_SENSORS,
     CONF_DEVICE_CLASS,
     CONF_NAME,
     CONF_UNIQUE_ID,
     STATE_ON,
+    Platform,
 )
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
-from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
 from homeassistant.helpers.update_coordinator import (
     CoordinatorEntity,
     DataUpdateCoordinator,
 )
 
-from . import get_hub
+from . import HanbusConfigEntry
 from .const import (
     _LOGGER,
     CALL_TYPE_COIL,
@@ -31,32 +31,30 @@ from .const import (
 )
 from .entity import ModbusBaseEntity
 from .modbus import ModbusHub
+from .validators import normalize_entity_config
 
 PARALLEL_UPDATES = 1
 
 
-async def async_setup_platform(
+async def async_setup_entry(
     hass: HomeAssistant,
-    config: ConfigType,
-    async_add_entities: AddEntitiesCallback,
-    discovery_info: DiscoveryInfoType | None = None,
+    config_entry: HanbusConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Set up the Modbus binary sensors."""
-
-    if discovery_info is None:
-        return
-
-    sensors: list[ModbusBinarySensor | SlaveSensor] = []
-    hub = get_hub(hass, discovery_info[CONF_NAME])
-    for entry in discovery_info[CONF_BINARY_SENSORS]:
-        slave_count = entry.get(CONF_SLAVE_COUNT, None) or entry.get(
-            CONF_VIRTUAL_COUNT, 0
-        )
+    """Set up the Modbus binary sensors from a config entry."""
+    hub = config_entry.runtime_data
+    for subentry in config_entry.get_subentries_of_type(Platform.BINARY_SENSOR.value):
+        entry = normalize_entity_config(Platform.BINARY_SENSOR, dict(subentry.data))
+        if not entry.get(CONF_UNIQUE_ID):
+            entry[CONF_UNIQUE_ID] = f"{config_entry.entry_id}_{subentry.subentry_id}"
+        slave_count = entry.get(CONF_SLAVE_COUNT) or entry.get(CONF_VIRTUAL_COUNT, 0)
         sensor = ModbusBinarySensor(hass, hub, entry, slave_count)
+        entities: list[ModbusBinarySensor | SlaveSensor] = [sensor]
         if slave_count > 0:
-            sensors.extend(await sensor.async_setup_slaves(hass, slave_count, entry))
-        sensors.append(sensor)
-    async_add_entities(sensors)
+            entities.extend(
+                await sensor.async_setup_slaves(hass, slave_count, entry, config_entry)
+            )
+        async_add_entities(entities, config_subentry_id=subentry.subentry_id)
 
 
 class ModbusBinarySensor(ModbusBaseEntity, RestoreEntity, BinarySensorEntity):
@@ -76,7 +74,11 @@ class ModbusBinarySensor(ModbusBaseEntity, RestoreEntity, BinarySensorEntity):
         super().__init__(hass, hub, entry)
 
     async def async_setup_slaves(
-        self, hass: HomeAssistant, slave_count: int, entry: dict[str, Any]
+        self,
+        hass: HomeAssistant,
+        slave_count: int,
+        entry: dict[str, Any],
+        config_entry: HanbusConfigEntry | None = None,
     ) -> list[SlaveSensor]:
         """Add slaves as needed (1 read for multiple sensors)."""
 
@@ -87,12 +89,13 @@ class ModbusBinarySensor(ModbusBaseEntity, RestoreEntity, BinarySensorEntity):
         self._coordinator = DataUpdateCoordinator(
             hass,
             _LOGGER,
-            config_entry=None,
+            config_entry=config_entry,
             name=name,
         )
 
         return [
-            SlaveSensor(self._coordinator, idx, entry) for idx in range(slave_count)
+            SlaveSensor(self._coordinator, idx, entry, self._attr_device_info)
+            for idx in range(slave_count)
         ]
 
     async def async_added_to_hass(self) -> None:
@@ -135,6 +138,7 @@ class SlaveSensor(
         coordinator: DataUpdateCoordinator[list[int] | None],
         idx: int,
         entry: dict[str, Any],
+        device_info: DeviceInfo | None = None,
     ) -> None:
         """Initialize the Modbus binary sensor."""
         idx += 1
@@ -143,6 +147,7 @@ class SlaveSensor(
         self._attr_unique_id = entry.get(CONF_UNIQUE_ID)
         if self._attr_unique_id:
             self._attr_unique_id = f"{self._attr_unique_id}_{idx}"
+        self._attr_device_info = device_info
         self._attr_available = False
         self._result_inx = idx
         super().__init__(coordinator)

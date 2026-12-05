@@ -29,19 +29,19 @@ from homeassistant.components.climate import (
 from homeassistant.const import (
     ATTR_TEMPERATURE,
     CONF_ADDRESS,
-    CONF_NAME,
     CONF_TEMPERATURE_UNIT,
+    CONF_UNIQUE_ID,
     PRECISION_TENTHS,
     PRECISION_WHOLE,
     STATE_UNKNOWN,
+    Platform,
     UnitOfTemperature,
 )
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
-from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
 
-from . import get_hub
+from . import HanbusConfigEntry
 from .const import (
     _LOGGER,
     CALL_TYPE_COIL,
@@ -49,7 +49,6 @@ from .const import (
     CALL_TYPE_WRITE_COIL,
     CALL_TYPE_WRITE_REGISTER,
     CALL_TYPE_WRITE_REGISTERS,
-    CONF_CLIMATES,
     CONF_FAN_MODE_AUTO,
     CONF_FAN_MODE_DIFFUSE,
     CONF_FAN_MODE_FOCUS,
@@ -103,6 +102,7 @@ from .const import (
 )
 from .entity import ModbusStructEntity
 from .modbus import ModbusHub
+from .validators import normalize_entity_config
 
 PARALLEL_UPDATES = 1
 
@@ -118,17 +118,21 @@ HVACMODE_TO_TARG_TEMP_REG_INDEX_ARRAY = {
 }
 
 
-async def async_setup_platform(
+async def async_setup_entry(
     hass: HomeAssistant,
-    config: ConfigType,
-    async_add_entities: AddEntitiesCallback,
-    discovery_info: DiscoveryInfoType | None = None,
+    config_entry: HanbusConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Read configuration and create Modbus climate."""
-    if discovery_info is None or not (climates := discovery_info[CONF_CLIMATES]):
-        return
-    hub = get_hub(hass, discovery_info[CONF_NAME])
-    async_add_entities(ModbusThermostat(hass, hub, config) for config in climates)
+    """Set up Modbus climate entities from a config entry."""
+    hub = config_entry.runtime_data
+    for subentry in config_entry.get_subentries_of_type(Platform.CLIMATE.value):
+        entry = normalize_entity_config(Platform.CLIMATE, dict(subentry.data))
+        if not entry.get(CONF_UNIQUE_ID):
+            entry[CONF_UNIQUE_ID] = f"{config_entry.entry_id}_{subentry.subentry_id}"
+        async_add_entities(
+            [ModbusThermostat(hass, hub, entry)],
+            config_subentry_id=subentry.subentry_id,
+        )
 
 
 class ModbusThermostat(ModbusStructEntity, RestoreEntity, ClimateEntity):

@@ -5,28 +5,31 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.components.switch import SwitchEntity
-from homeassistant.const import CONF_NAME, CONF_SWITCHES
+from homeassistant.const import CONF_UNIQUE_ID, Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from . import get_hub
+from . import HanbusConfigEntry
 from .entity import ModbusToggleEntity
+from .validators import normalize_entity_config
 
 PARALLEL_UPDATES = 1
 
 
-async def async_setup_platform(
+async def async_setup_entry(
     hass: HomeAssistant,
-    config: ConfigType,
-    async_add_entities: AddEntitiesCallback,
-    discovery_info: DiscoveryInfoType | None = None,
+    config_entry: HanbusConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Read configuration and create Modbus switches."""
-    if discovery_info is None or not (switches := discovery_info[CONF_SWITCHES]):
-        return
-    hub = get_hub(hass, discovery_info[CONF_NAME])
-    async_add_entities(ModbusSwitch(hass, hub, config) for config in switches)
+    """Set up Modbus switches from a config entry."""
+    hub = config_entry.runtime_data
+    for subentry in config_entry.get_subentries_of_type(Platform.SWITCH.value):
+        entry = normalize_entity_config(Platform.SWITCH, dict(subentry.data))
+        if not entry.get(CONF_UNIQUE_ID):
+            entry[CONF_UNIQUE_ID] = f"{config_entry.entry_id}_{subentry.subentry_id}"
+        async_add_entities(
+            [ModbusSwitch(hass, hub, entry)], config_subentry_id=subentry.subentry_id
+        )
 
 
 class ModbusSwitch(ModbusToggleEntity, SwitchEntity):

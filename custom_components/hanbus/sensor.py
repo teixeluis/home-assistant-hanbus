@@ -12,48 +12,46 @@ from homeassistant.components.sensor import (
 from homeassistant.const import (
     CONF_DEVICE_CLASS,
     CONF_NAME,
-    CONF_SENSORS,
     CONF_UNIQUE_ID,
     CONF_UNIT_OF_MEASUREMENT,
+    Platform,
 )
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import (
     CoordinatorEntity,
     DataUpdateCoordinator,
 )
 
-from . import get_hub
+from . import HanbusConfigEntry
 from .const import _LOGGER, CONF_SLAVE_COUNT, CONF_VIRTUAL_COUNT
 from .entity import ModbusStructEntity
 from .modbus import ModbusHub
+from .validators import normalize_entity_config
 
 PARALLEL_UPDATES = 1
 
 
-async def async_setup_platform(
+async def async_setup_entry(
     hass: HomeAssistant,
-    config: ConfigType,
-    async_add_entities: AddEntitiesCallback,
-    discovery_info: DiscoveryInfoType | None = None,
+    config_entry: HanbusConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Set up the Modbus sensors."""
-
-    if discovery_info is None:
-        return
-
-    sensors: list[ModbusRegisterSensor | SlaveSensor] = []
-    hub = get_hub(hass, discovery_info[CONF_NAME])
-    for entry in discovery_info[CONF_SENSORS]:
-        slave_count = entry.get(CONF_SLAVE_COUNT, None) or entry.get(
-            CONF_VIRTUAL_COUNT, 0
-        )
+    """Set up the Modbus sensors from a config entry."""
+    hub = config_entry.runtime_data
+    for subentry in config_entry.get_subentries_of_type(Platform.SENSOR.value):
+        entry = normalize_entity_config(Platform.SENSOR, dict(subentry.data))
+        if not entry.get(CONF_UNIQUE_ID):
+            entry[CONF_UNIQUE_ID] = f"{config_entry.entry_id}_{subentry.subentry_id}"
+        slave_count = entry.get(CONF_SLAVE_COUNT) or entry.get(CONF_VIRTUAL_COUNT, 0)
         sensor = ModbusRegisterSensor(hass, hub, entry, slave_count)
+        entities: list[ModbusRegisterSensor | SlaveSensor] = [sensor]
         if slave_count > 0:
-            sensors.extend(await sensor.async_setup_slaves(hass, slave_count, entry))
-        sensors.append(sensor)
-    async_add_entities(sensors)
+            entities.extend(
+                await sensor.async_setup_slaves(hass, slave_count, entry, config_entry)
+            )
+        async_add_entities(entities, config_subentry_id=subentry.subentry_id)
 
 
 class ModbusRegisterSensor(ModbusStructEntity, RestoreSensor, SensorEntity):
@@ -78,7 +76,11 @@ class ModbusRegisterSensor(ModbusStructEntity, RestoreSensor, SensorEntity):
         self._attr_device_class = entry.get(CONF_DEVICE_CLASS)
 
     async def async_setup_slaves(
-        self, hass: HomeAssistant, slave_count: int, entry: dict[str, Any]
+        self,
+        hass: HomeAssistant,
+        slave_count: int,
+        entry: dict[str, Any],
+        config_entry: HanbusConfigEntry | None = None,
     ) -> list[SlaveSensor]:
         """Add slaves as needed (1 read for multiple sensors)."""
 
@@ -89,12 +91,13 @@ class ModbusRegisterSensor(ModbusStructEntity, RestoreSensor, SensorEntity):
         self._coordinator = DataUpdateCoordinator(
             hass,
             _LOGGER,
-            config_entry=None,
+            config_entry=config_entry,
             name=name,
         )
 
         return [
-            SlaveSensor(self._coordinator, idx, entry) for idx in range(slave_count)
+            SlaveSensor(self._coordinator, idx, entry, self._attr_device_info)
+            for idx in range(slave_count)
         ]
 
     async def async_added_to_hass(self) -> None:
@@ -157,6 +160,7 @@ class SlaveSensor(
         coordinator: DataUpdateCoordinator[list[float | None] | None],
         idx: int,
         entry: dict[str, Any],
+        device_info: DeviceInfo | None = None,
     ) -> None:
         """Initialize the Modbus register sensor."""
         idx += 1
@@ -168,6 +172,7 @@ class SlaveSensor(
         self._attr_native_unit_of_measurement = entry.get(CONF_UNIT_OF_MEASUREMENT)
         self._attr_state_class = entry.get(CONF_STATE_CLASS)
         self._attr_device_class = entry.get(CONF_DEVICE_CLASS)
+        self._attr_device_info = device_info
         self._attr_available = False
         super().__init__(coordinator)
 

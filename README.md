@@ -95,240 +95,74 @@ or go to <b>Hacs</b> and search for `HANbus`.
 
 ## Configuration
 
-The configuration is currently based on editing the configuration.yaml file. In the future it will be possible to
-use the configuration flow for simplified UX.
+HANbus is configured directly from the Home Assistant UI using the **Config Flow** (no `configuration.yaml` editing required).
 
-Basically you need to add a configuration entry to the homeassistant configuration.yaml. It will be something similar
-to the example below. Replace the host and port with the correct details for your RS-485 gateway. For example the
-Elfin modules normally listen in the 9988 port by default, but it can be reconfigured in its Web UI. 
+> **Upgrading from an older YAML configuration?**
+> If you still have a `hanbus:` section in your `configuration.yaml`, HANbus will automatically import your hubs and entities into the UI on startup and display a repair notice reminding you to remove the deprecated YAML block.
 
-If you are interested in details on you to configure an Elfin EW11 device checkout this page:
+### 1. Add a HANbus Hub
+
+1. Go to **Settings** -> **Devices & services**.
+2. Click **+ Add integration** and search for **HANbus**.
+3. Enter a **Hub name** (e.g. `my_energy_meter`) and select the **Connection type** (`tcp`, `udp`, `rtuovertcp`, or `serial`).
+4. Enter your connection details:
+   - **Network (`tcp` / `udp` / `rtuovertcp`)**: **Host / IP address**, **Port** (for example, Elfin EW11 gateways typically listen on port `9988`), and optional timing parameters (**Initial connection delay**, **Request timeout**, **Wait between messages (ms)**).
+   - **Serial (`serial`)**: **Serial port** (e.g. `/dev/ttyUSB0`), **Method** (`rtu` or `ascii`), **Baud rate**, **Byte size**, **Parity**, **Stop bits**, and timing parameters.
+5. Click **Submit**.
+
+If you are interested in details on how to configure an Elfin EW11 RS-485 gateway, check out:
 
  * [Elfin setup](docs/howto/Elfin_EW11.md)
 
-Below are a few sensors, but you may define more, by looking up the [HAN specification document](docs/specs/DEF-C44-509.pdf)
-and selecting the address and appropriate struct to convert the value.
+### 2. Add Arbitrary Registers / Entities
 
-```
-hanbus:
-  - name: my_energy_meter
-    type: tcp
-    host: 192.168.1.156
-    port: 9988
-    delay: 1
-    timeout: 5
-    message_wait_milliseconds: 1000
-    sensors:
-      - name: "e_redes_clock" # 01
-        slave: 1
-        address: 1
-        input_type: input
-        data_type: custom
-        count: 1
-        structure: ">HBBBBBBBhB"
-        precision: 0
-        scale: 1
-        scan_interval: 10
+Once the hub is added, open the **HANbus** integration entry in **Settings** -> **Devices & services**. You can add any number of arbitrary registers or controls directly under the hub using subentries (**Add Sensor**, **Add Binary sensor**, **Add Switch**, **Add Light**, **Add Fan**, **Add Cover**, **Add Climate**).
 
-      - name: "e_redes_voltage" # 6C
-        slave: 1
-        address: 108
-        input_type: input
-        data_type: uint16
-        precision: 1
-        scale: 0.1
-        offset: 0
-        unit_of_measurement: V
-        device_class: voltage
-        scan_interval: 15
+For example, to add an EDP / E-Redes HAN sensor register:
 
-      - name: "e_redes_current" # 6D
-        slave: 1
-        address: 109
-        input_type: input
-        data_type: uint16
-        precision: 1
-        scale: 0.1
-        unit_of_measurement: A
-        device_class: current
-        scan_interval: 15
-        
-      - name: "e_redes_active_power" # 79
-        slave: 1
-        address: 121
-        input_type: input
-        data_type: custom
-        count: 1
-        structure: ">L"
-        precision: 1
-        scale: 1
-        unit_of_measurement: W
-        device_class: power
-        scan_interval: 15
-       
-      - name: "e_redes_power_factor" # 7B
-        slave: 1
-        address: 123
-        input_type: input
-        data_type: uint16
-        precision: 3
-        scale: 0.001
-        unit_of_measurement: '%'
-        device_class: power_factor
-        scan_interval: 15
+1. Click **Add Sensor** on the HANbus hub entry.
+2. Fill in the register fields (for standard numeric types like `uint16`, leave **Register count** and **Python struct format** blank; for `custom` HANbus registers, set **Register count** e.g. `1` and **Python struct format** e.g. `>L` or `>HBBBBBBBhB`).
+3. Click **Submit**. The new entity will be created immediately under the hub device.
 
-      - name: "e_redes_frequency" # 7F
-        slave: 1
-        address: 127
-        input_type: input
-        data_type: uint16
-        precision: 1
-        scale: 0.1
-        unit_of_measurement: Hz
-        scan_interval: 15
-       
-      - name: "e_redes_total_off_peak" # 26
-        slave: 1
-        address: 38
-        input_type: input
-        data_type: custom
-        count: 1
-        structure: ">L"
-        precision: 3
-        scale: 0.001
-        unit_of_measurement: kWh
-        device_class: energy
-        scan_interval: 30
+### 3. Modifying Existing Settings
 
-      - name: "e_redes_total_peak" # 27
-        slave: 1
-        address: 39
-        input_type: input
-        data_type: custom
-        count: 1
-        structure: ">L"
-        precision: 3
-        scale: 0.001
-        unit_of_measurement: kWh
-        device_class: energy
-        scan_interval: 30
+Every part of your configuration can be edited later from the UI without editing YAML:
 
-      - name: "e_redes_total_full" # 28
-        slave: 1
-        address: 40
-        input_type: input
-        data_type: custom
-        count: 1
-        structure: ">L"
-        precision: 3
-        scale: 0.001
-        unit_of_measurement: kWh
-        device_class: energy
-        scan_interval: 30
+* **Edit hub connection (`name`, `type`, `host`, `port`, serial parameters):** Open the hub entry's 3-dot menu (`⋮`) and click **Reconfigure**.
+* **Edit hub timing options (`delay`, `timeout`, `message_wait_milliseconds`):** Click **Configure** on the hub entry.
+* **Edit or delete any register / entity:** Open the 3-dot menu (`⋮`) next to that entity's subentry under the hub and click **Reconfigure** to modify any of its fields, or **Delete** to remove it.
 
-      - name: "e_redes_imported_power" # 16
-        slave: 1
-        address: 22
-        input_type: input
-        data_type: custom
-        count: 1
-        structure: ">L"
-        precision: 3
-        scale: 0.001
-        unit_of_measurement: kWh
-        device_class: energy
-        scan_interval: 30
+### Example EDP / E-Redes HAN Sensor Registers
 
-      - name: "e_redes_reactive_energy_q1"
-        slave: 1
-        address: 24
-        input_type: input
-        data_type: custom
-        count: 1
-        structure: ">L"
-        precision: 3
-        scale: 0.001
-        unit_of_measurement: kVAr
-        scan_interval: 30
+Look up additional registers in the [HAN specification document](docs/specs/DEF-C44-509.pdf) and configure them as **Sensor** subentries with `input_type: input` and `slave: 1`:
 
-      - name: "e_redes_disconnector_state"
-        ## 0 para disconectado - 1 para conectado - 2 para preparado a reconectar
-        slave: 1
-        address: 132
-        input_type: input
-        count: 1
-        data_type: custom
-        structure: ">Bx"
-        scan_interval: 10
+| Name | Address | Data Type | Count | Structure | Precision | Scale | Unit | Device Class | Scan Interval (s) |
+|:---|---:|:---|---:|:---|---:|---:|:---|:---|---:|
+| `e_redes_clock` | 1 | `custom` | 1 | `>HBBBBBBBhB` | 0 | 1 | — | — | 10 |
+| `e_redes_voltage` | 108 | `uint16` | — | — | 1 | 0.1 | `V` | `voltage` | 15 |
+| `e_redes_current` | 109 | `uint16` | — | — | 1 | 0.1 | `A` | `current` | 15 |
+| `e_redes_active_power` | 121 | `custom` | 1 | `>L` | 1 | 1 | `W` | `power` | 15 |
+| `e_redes_power_factor` | 123 | `uint16` | — | — | 3 | 0.001 | `%` | `power_factor` | 30 |
+| `e_redes_frequency` | 127 | `uint16` | — | — | 1 | 0.1 | `Hz` | — | 30 |
+| `e_redes_total_off_peak` | 38 | `custom` | 1 | `>L` | 3 | 0.001 | `kWh` | `energy` | 30 |
+| `e_redes_total_peak` | 39 | `custom` | 1 | `>L` | 3 | 0.001 | `kWh` | `energy` | 30 |
+| `e_redes_total_full` | 40 | `custom` | 1 | `>L` | 3 | 0.001 | `kWh` | `energy` | 30 |
+| `e_redes_imported_power` | 22 | `custom` | 1 | `>L` | 3 | 0.001 | `kWh` | `energy` | 30 |
+| `e_redes_reactive_energy_q1` | 24 | `custom` | 1 | `>L` | 3 | 0.001 | `kVAr` | — | 30 |
+| `e_redes_disconnector_state` | 132 | `custom` | 1 | `>Bx` | — | 1 | — | — | 30 |
+| `e_redes_disconnector_q_param` | 133 | `custom` | 1 | `>L` | — | 1 | — | — | 60 |
+| `e_redes_disconnector_k_param` | 134 | `custom` | 1 | `>L` | — | 1 | — | — | 60 |
+| `e_redes_tariff_l1` | 11 | `custom` | 1 | `>Bx` | — | 1 | — | — | 30 |
+| `e_redes_meter_dev_id_1` | 2 | `custom` | 1 | `10s` | — | 1 | — | — | 60 |
+| `e_redes_meter_dev_id_2` | 3 | `custom` | 1 | `6s` | — | 1 | — | — | 60 |
+| `e_redes_meter_fw_core` | 4 | `custom` | 1 | `6s` | — | 1 | — | — | 30 |
+| `e_redes_meter_fw_app` | 5 | `custom` | 1 | `6s` | — | 1 | — | — | 30 |
+| `e_redes_meter_fw_com` | 6 | `custom` | 1 | `6s` | — | 1 | — | — | 30 |
 
-      - name: "e_redes_disconnector_q_param"
-        slave: 1
-        address: 133
-        input_type: input
-        count: 1
-        data_type: custom
-        structure: ">L"
-        scan_interval: 10
-
-      - name: "e_redes_disconnector_k_param"
-        slave: 1
-        address: 134
-        input_type: input
-        count: 1
-        data_type: custom
-        structure: ">L"
-        scan_interval: 10
-
-      - name: "e_redes_tariff_l1" # Tariff
-        ## 1 para Vazio - 2 para Ponta - 3 para Cheia
-        slave: 1
-        address: 11
-        input_type: input
-        count: 1
-        data_type: custom
-        structure: ">Bx"
-        scan_interval: 30
-
-      - name: "e_redes_meter_fw"
-        slave: 1
-        address: 4
-        input_type: input
-        count: 1
-        data_type: string
-        scan_interval: 30
-```
-
-If you are not familiar with the Python structs, like for example:
-
-```
-structure: ">L"
-```
-
-Take a look at this document, which explains in detail how the Python structs can be leveraged to convert byte data to any of the regular Python data types:
+If you are not familiar with Python struct formats (such as `>L` or `>HBBBBBBBhB`), take a look at the official documentation, which explains in detail how Python structs convert byte data to Python types:
 
 [Python struct](https://docs.python.org/3/library/struct.html)
 
-Once you are done with setting up the configuration, just restart Home Assistant, and if all went well you should find your newly configured
-sensors among the entities.
+Once configured, your newly created entities will appear under the HANbus hub device:
 
 ![Entities](docs/images/entities.png)
-
-<!--
-
-TODO migrate to configuration workflow:
-
-HANbus integration is configured via the GUI. See [the HA docs](https://www.home-assistant.io/getting-started/integration/) for more details.
-
-
-
-1. Go to the <b>Settings</b>-><b>Devices & services</b>.
-2. Click on `+ ADD INTEGRATION`, search for `HANbus`.
-3. Fill the modbus device details.
-4. Click `SUBMIT`
-
--->
-
-## TODO
-
- * Migrate to the configuration workflow (setup integration via HA web UI);
- * Support HAN devices connected via RTU serial and rtuovertcp

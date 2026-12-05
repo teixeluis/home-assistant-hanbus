@@ -20,6 +20,7 @@ from homeassistant.components.sensor import (
 from homeassistant.components.switch import (
     DEVICE_CLASSES_SCHEMA as SWITCH_DEVICE_CLASSES_SCHEMA,
 )
+from homeassistant.config_entries import SOURCE_IMPORT, ConfigEntry
 from homeassistant.const import (
     CONF_ADDRESS,
     CONF_BINARY_SENSORS,
@@ -45,13 +46,11 @@ from homeassistant.const import (
     CONF_TYPE,
     CONF_UNIQUE_ID,
     CONF_UNIT_OF_MEASUREMENT,
-    SERVICE_RELOAD,
+    Platform,
 )
-from homeassistant.core import Event, HomeAssistant, ServiceCall
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
-from homeassistant.helpers.entity_platform import async_get_platforms
-from homeassistant.helpers.reload import async_integration_yaml_config
-from homeassistant.helpers.service import async_register_admin_service
+from homeassistant.helpers.issue_registry import IssueSeverity, async_create_issue
 from homeassistant.helpers.typing import ConfigType
 
 from .const import (
@@ -143,19 +142,22 @@ from .const import (
     CONF_WRITE_REGISTERS,
     CONF_WRITE_TYPE,
     CONF_ZERO_SUPPRESS,
+    DEFAULT_DELAY,
     DEFAULT_HUB,
     DEFAULT_HVAC_OFF_VALUE,
     DEFAULT_HVAC_ON_VALUE,
     DEFAULT_SCAN_INTERVAL,
     DEFAULT_TEMP_UNIT,
+    DEFAULT_TIMEOUT,
     DOMAIN,
+    PLATFORMS,
     RTUOVERTCP,
     SERIAL,
     TCP,
     UDP,
     DataType,
 )
-from .modbus import DATA_MODBUS_HUBS, ModbusHub, async_modbus_setup
+from .modbus import DATA_MODBUS_HUBS, ModbusHub, async_register_services
 from .validators import (
     duplicate_fan_mode_validator,
     duplicate_swing_mode_validator,
@@ -516,35 +518,92 @@ CONFIG_SCHEMA = vol.Schema(
 )
 
 
+HanbusConfigEntry = ConfigEntry[ModbusHub]
+PLATFORMS_LIST: list[Platform] = [platform for platform, _ in PLATFORMS]
+
+
 def get_hub(hass: HomeAssistant, name: str) -> ModbusHub:
     """Return modbus hub with name."""
     return hass.data[DATA_MODBUS_HUBS][name]
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Set up Modbus component."""
-    if DOMAIN not in config:
-        return True
+    """Set up HANbus component and import legacy YAML entries if present."""
+    async_register_services(hass)
 
-    async def _reload_config(call: Event | ServiceCall) -> None:
-        """Reload Modbus."""
-        if DATA_MODBUS_HUBS not in hass.data:
-            _LOGGER.error("Modbus cannot reload, because it was never loaded")
-            return
-        hubs = hass.data[DATA_MODBUS_HUBS]
-        for hub in hubs.values():
-            await hub.async_close()
-        reset_platforms = async_get_platforms(hass, DOMAIN)
-        for reset_platform in reset_platforms:
-            _LOGGER.debug("Reload modbus resetting platform: %s", reset_platform.domain)
-            await reset_platform.async_reset()
-        reload_config = await async_integration_yaml_config(hass, DOMAIN)
-        if not reload_config:
-            _LOGGER.debug("Modbus not present anymore")
-            return
-        _LOGGER.debug("Modbus reloading")
-        await async_modbus_setup(hass, reload_config)
+    if DOMAIN in config and config[DOMAIN]:
+        async_create_issue(
+            hass,
+            DOMAIN,
+            "deprecated_yaml",
+            is_fixable=False,
+            severity=IssueSeverity.WARNING,
+            translation_key="deprecated_yaml",
+            translation_placeholders={"domain": DOMAIN},
+        )
+        for hub_conf in config[DOMAIN]:
+            hass.async_create_task(
+                hass.config_entries.flow.async_init(
+                    DOMAIN,
+                    context={"source": SOURCE_IMPORT},
+                    data=hub_conf,
+                )
+            )
 
-    async_register_admin_service(hass, DOMAIN, SERVICE_RELOAD, _reload_config)
+    return True
 
-    return await async_modbus_setup(hass, config)
+
+async def async_setup_entry(hass: HomeAssistant, entry: HanbusConfigEntry) -> bool:
+    """Set up HANbus hub and platforms from a config entry."""
+    hub_config: dict = {
+        CONF_NAME: entry.title or DEFAULT_HUB,
+        CONF_DELAY: DEFAULT_DELAY,
+        CONF_TIMEOUT: DEFAULT_TIMEOUT,
+        **entry.data,
+        **entry.options,
+    }
+
+    positive_intervals = [
+        int(sub.data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL))
+        for sub in entry.subentries.values()
+        if int(sub.data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)) > 0
+    ]
+    if positive_intervals:
+        min_scan = min(positive_intervals)
+        if min_scan > 1 and hub_config[CONF_TIMEOUT] >= min_scan:
+            hub_config[CONF_TIMEOUT] = min_scan - 1
+            _LOGGER.warning(
+                "Modbus %s timeout is adjusted(%d) due to scan_interval",
+                hub_config[CONF_NAME],
+                hub_config[CONF_TIMEOUT],
+            )
+
+    hub = ModbusHub(hass, hub_config, entry_id=entry.entry_id)
+    if not await hub.async_setup():
+        return False
+
+    entry.runtime_data = hub
+    hass.data.setdefault(DATA_MODBUS_HUBS, {})[hub.name] = hub
+
+    entry.async_on_unload(entry.add_update_listener(_async_update_listener))
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS_LIST)
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: HanbusConfigEntry) -> bool:
+    """Unload a HANbus config entry."""
+    unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS_LIST)
+    if unload_ok:
+        hub: ModbusHub = entry.runtime_data
+        await hub.async_close()
+        hubs = hass.data.get(DATA_MODBUS_HUBS, {})
+        if hubs.get(hub.name) is hub:
+            hubs.pop(hub.name, None)
+    return unload_ok
+
+
+async def _async_update_listener(
+    hass: HomeAssistant, entry: HanbusConfigEntry
+) -> None:
+    """Reload HANbus config entry when options or subentries change."""
+    await hass.config_entries.async_reload(entry.entry_id)

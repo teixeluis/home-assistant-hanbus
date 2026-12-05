@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import namedtuple
+import copy
 import logging
 import struct
 from typing import Any
@@ -12,30 +13,57 @@ import voluptuous as vol
 from homeassistant.components.climate import HVACMode
 from homeassistant.const import (
     CONF_ADDRESS,
+    CONF_COMMAND_OFF,
+    CONF_COMMAND_ON,
     CONF_COUNT,
     CONF_HOST,
     CONF_NAME,
+    CONF_OFFSET,
     CONF_PORT,
     CONF_SCAN_INTERVAL,
     CONF_STRUCTURE,
+    CONF_TEMPERATURE_UNIT,
     CONF_TIMEOUT,
     CONF_TYPE,
+    Platform,
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.issue_registry import IssueSeverity, async_create_issue
 
 from .const import (
+    CALL_TYPE_COIL,
+    CALL_TYPE_REGISTER_HOLDING,
     CONF_DATA_TYPE,
     CONF_FAN_MODE_VALUES,
+    CONF_HVAC_OFF_VALUE,
+    CONF_HVAC_ON_VALUE,
+    CONF_INPUT_TYPE,
+    CONF_MAX_TEMP,
+    CONF_MIN_TEMP,
+    CONF_NAN_VALUE,
+    CONF_SCALE,
     CONF_SLAVE_COUNT,
+    CONF_STATE_CLOSED,
+    CONF_STATE_CLOSING,
+    CONF_STATE_OPEN,
+    CONF_STATE_OPENING,
+    CONF_STATUS_REGISTER_TYPE,
+    CONF_STEP,
     CONF_SWAP,
     CONF_SWAP_BYTE,
     CONF_SWAP_WORD,
     CONF_SWAP_WORD_BYTE,
     CONF_SWING_MODE_VALUES,
+    CONF_TARGET_TEMP,
+    CONF_TARGET_TEMP_WRITE_REGISTERS,
     CONF_VIRTUAL_COUNT,
+    CONF_WRITE_REGISTERS,
+    CONF_WRITE_TYPE,
     DEFAULT_HUB,
+    DEFAULT_HVAC_OFF_VALUE,
+    DEFAULT_HVAC_ON_VALUE,
     DEFAULT_SCAN_INTERVAL,
+    DEFAULT_TEMP_UNIT,
     DOMAIN,
     PLATFORMS,
     SERIAL,
@@ -409,4 +437,61 @@ def check_config(hass: HomeAssistant, config: dict) -> dict:
                 hub[CONF_TIMEOUT],
             )
         hub_inx += 1
+    return config
+
+
+def normalize_entity_config(
+    platform: Platform, raw_config: dict[str, Any]
+) -> dict[str, Any]:
+    """Return a mutable, validated entity configuration dictionary with defaults."""
+    config = copy.deepcopy(dict(raw_config))
+    config.setdefault(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
+
+    if platform == Platform.SENSOR:
+        config.setdefault(CONF_INPUT_TYPE, CALL_TYPE_REGISTER_HOLDING)
+        config.setdefault(CONF_DATA_TYPE, DataType.INT16.value)
+        config.setdefault(CONF_SCALE, 1.0)
+        config.setdefault(CONF_OFFSET, 0.0)
+        if CONF_NAN_VALUE in config and config[CONF_NAN_VALUE] is not None:
+            config[CONF_NAN_VALUE] = nan_validator(config[CONF_NAN_VALUE])
+        return struct_validator(config)
+
+    if platform == Platform.BINARY_SENSOR:
+        config.setdefault(CONF_INPUT_TYPE, CALL_TYPE_COIL)
+        return config
+
+    if platform in (Platform.SWITCH, Platform.LIGHT, Platform.FAN):
+        config.setdefault(CONF_WRITE_TYPE, CALL_TYPE_REGISTER_HOLDING)
+        config.setdefault(CONF_COMMAND_OFF, 0x00)
+        config.setdefault(CONF_COMMAND_ON, 0x01)
+        return config
+
+    if platform == Platform.COVER:
+        config.setdefault(CONF_INPUT_TYPE, CALL_TYPE_REGISTER_HOLDING)
+        config.setdefault(CONF_STATE_CLOSED, 0)
+        config.setdefault(CONF_STATE_CLOSING, 3)
+        config.setdefault(CONF_STATE_OPEN, 1)
+        config.setdefault(CONF_STATE_OPENING, 2)
+        config.setdefault(CONF_STATUS_REGISTER_TYPE, CALL_TYPE_REGISTER_HOLDING)
+        return config
+
+    if platform == Platform.CLIMATE:
+        config.setdefault(CONF_INPUT_TYPE, CALL_TYPE_REGISTER_HOLDING)
+        config.setdefault(CONF_DATA_TYPE, DataType.INT16.value)
+        config.setdefault(CONF_SCALE, 1.0)
+        config.setdefault(CONF_OFFSET, 0.0)
+        config.setdefault(CONF_TARGET_TEMP_WRITE_REGISTERS, False)
+        config.setdefault(CONF_MAX_TEMP, 35)
+        config.setdefault(CONF_MIN_TEMP, 5)
+        config.setdefault(CONF_STEP, 0.5)
+        config.setdefault(CONF_TEMPERATURE_UNIT, DEFAULT_TEMP_UNIT)
+        config.setdefault(CONF_HVAC_ON_VALUE, DEFAULT_HVAC_ON_VALUE)
+        config.setdefault(CONF_HVAC_OFF_VALUE, DEFAULT_HVAC_OFF_VALUE)
+        config.setdefault(CONF_WRITE_REGISTERS, False)
+        if CONF_TARGET_TEMP in config:
+            config[CONF_TARGET_TEMP] = hvac_fixedsize_reglist_validator(
+                config[CONF_TARGET_TEMP]
+            )
+        return struct_validator(config)
+
     return config

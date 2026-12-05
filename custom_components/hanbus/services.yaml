@@ -19,8 +19,8 @@ write_coil:
           min: 1
           max: 255
     hub:
-      example: "hub1"
-      default: "modbus_hub"
+      example: "hanbus"
+      default: "hanbus"
       selector:
         text:
 write_register:
@@ -43,21 +43,21 @@ write_register:
       selector:
         object:
     hub:
-      example: "hub1"
-      default: "modbus_hub"
+      example: "hanbus"
+      default: "hanbus"
       selector:
         text:
 stop:
   fields:
     hub:
-      example: "hub1"
-      default: "modbus_hub"
+      example: "hanbus"
+      default: "hanbus"
       selector:
         text:
 restart:
   fields:
     hub:
-      example: "hub1"
-      default: "modbus_hub"
+      example: "hanbus"
+      default: "hanbus"
       selector:
         text:
