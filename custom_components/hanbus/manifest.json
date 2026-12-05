@@ -1,6 +1,7 @@
 {
   "domain": "hanbus",
   "name": "HANbus",
+  "categories": ["energy.meters_monitoring"],
   "codeowners": [],
   "config_flow": true,
   "documentation": "https://github.com/teixeluis/home-assistant-hanbus/blob/main/README.md",

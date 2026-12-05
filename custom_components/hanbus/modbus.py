@@ -140,9 +140,14 @@ def build_pb_client_args(
 ) -> tuple[type, dict[str, Any]]:
     """Build pymodbus client class and keyword parameters from hub config."""
     config_type = client_config[CONF_TYPE]
+    timeout = (
+        timeout_override
+        if timeout_override is not None
+        else client_config.get(CONF_TIMEOUT, DEFAULT_TIMEOUT)
+    )
     pb_params: dict[str, Any] = {
         "port": client_config[CONF_PORT],
-        "timeout": timeout_override if timeout_override is not None else client_config.get(CONF_TIMEOUT, DEFAULT_TIMEOUT),
+        "timeout": timeout,
         "retries": retries,
     }
     if config_type == SERIAL:
