@@ -105,6 +105,10 @@
   "config_subentries": {
     "sensor": {
       "entry_type": "Sensor",
+      "initiate_flow": {
+        "user": "Add sensor",
+        "reconfigure": "Edit sensor"
+      },
       "step": {
         "user": {
           "title": "Add Sensor Register",
@@ -198,6 +202,10 @@
     },
     "binary_sensor": {
       "entry_type": "Binary sensor",
+      "initiate_flow": {
+        "user": "Add binary sensor",
+        "reconfigure": "Edit binary sensor"
+      },
       "step": {
         "user": {
           "title": "Add Binary Sensor",
@@ -250,6 +258,10 @@
     },
     "switch": {
       "entry_type": "Switch",
+      "initiate_flow": {
+        "user": "Add switch",
+        "reconfigure": "Edit switch"
+      },
       "step": {
         "user": {
           "title": "Add Switch",
@@ -317,6 +329,10 @@
     },
     "light": {
       "entry_type": "Light",
+      "initiate_flow": {
+        "user": "Add light",
+        "reconfigure": "Edit light"
+      },
       "step": {
         "user": {
           "title": "Add Light",
@@ -390,6 +406,10 @@
     },
     "fan": {
       "entry_type": "Fan",
+      "initiate_flow": {
+        "user": "Add fan",
+        "reconfigure": "Edit fan"
+      },
       "step": {
         "user": {
           "title": "Add Fan",
@@ -455,6 +475,10 @@
     },
     "cover": {
       "entry_type": "Cover",
+      "initiate_flow": {
+        "user": "Add cover",
+        "reconfigure": "Edit cover"
+      },
       "step": {
         "user": {
           "title": "Add Cover",
@@ -503,6 +527,10 @@
     },
     "climate": {
       "entry_type": "Climate",
+      "initiate_flow": {
+        "user": "Add climate",
+        "reconfigure": "Edit climate"
+      },
       "step": {
         "user": {
           "title": "Add Climate Thermostat",
