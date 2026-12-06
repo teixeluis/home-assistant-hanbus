@@ -1,4 +1,7 @@
 # home-assistant-hanbus
+
+![Energy Meter](docs/images/energy_meter.jpg)
+
 Home Assistant component for modbus devices with large registers
 
 
