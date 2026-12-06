@@ -17,7 +17,7 @@ from homeassistant.const import (
     Platform,
 )
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.device_registry import DeviceEntry
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import (
     CoordinatorEntity,
@@ -96,7 +96,7 @@ class ModbusRegisterSensor(ModbusStructEntity, RestoreSensor, SensorEntity):
         )
 
         return [
-            SlaveSensor(self._coordinator, idx, entry, self._attr_device_info)
+            SlaveSensor(self._coordinator, idx, entry, self.device_entry)
             for idx in range(slave_count)
         ]
 
@@ -160,7 +160,7 @@ class SlaveSensor(
         coordinator: DataUpdateCoordinator[list[float | None] | None],
         idx: int,
         entry: dict[str, Any],
-        device_info: DeviceInfo | None = None,
+        device_entry: DeviceEntry | None = None,
     ) -> None:
         """Initialize the Modbus register sensor."""
         idx += 1
@@ -172,7 +172,7 @@ class SlaveSensor(
         self._attr_native_unit_of_measurement = entry.get(CONF_UNIT_OF_MEASUREMENT)
         self._attr_state_class = entry.get(CONF_STATE_CLASS)
         self._attr_device_class = entry.get(CONF_DEVICE_CLASS)
-        self._attr_device_info = device_info
+        self.device_entry = device_entry
         self._attr_available = False
         super().__init__(coordinator)
 

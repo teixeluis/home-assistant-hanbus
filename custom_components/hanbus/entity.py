@@ -26,7 +26,6 @@ from homeassistant.const import (
     STATE_ON,
 )
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import Entity, ToggleEntity
 from homeassistant.helpers.event import async_call_later
@@ -64,7 +63,6 @@ from .const import (
     CONF_WRITE_TYPE,
     CONF_ZERO_SUPPRESS,
     DEFAULT_SCAN_INTERVAL,
-    DOMAIN,
     SIGNAL_STOP_ENTITY,
     DataType,
 )
@@ -97,12 +95,8 @@ class ModbusBaseEntity(Entity):
         self._attr_unique_id = entry.get(CONF_UNIQUE_ID)
         self._attr_name = entry[CONF_NAME]
         self._attr_device_class = entry.get(CONF_DEVICE_CLASS)
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, hub.entry_id or hub.name)},
-            name=hub.name,
-            manufacturer="HANbus",
-            model=hub.config_type.upper(),
-        )
+        # Link to the hub device without claiming it for this entity's subentry.
+        self.device_entry = hub.device
 
         self._min_value = entry.get(CONF_MIN_VALUE)
         self._max_value = entry.get(CONF_MAX_VALUE)

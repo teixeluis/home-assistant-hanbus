@@ -13,7 +13,7 @@ from homeassistant.const import (
     Platform,
 )
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.device_registry import DeviceEntry
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.update_coordinator import (
@@ -94,7 +94,7 @@ class ModbusBinarySensor(ModbusBaseEntity, RestoreEntity, BinarySensorEntity):
         )
 
         return [
-            SlaveSensor(self._coordinator, idx, entry, self._attr_device_info)
+            SlaveSensor(self._coordinator, idx, entry, self.device_entry)
             for idx in range(slave_count)
         ]
 
@@ -138,7 +138,7 @@ class SlaveSensor(
         coordinator: DataUpdateCoordinator[list[int] | None],
         idx: int,
         entry: dict[str, Any],
-        device_info: DeviceInfo | None = None,
+        device_entry: DeviceEntry | None = None,
     ) -> None:
         """Initialize the Modbus binary sensor."""
         idx += 1
@@ -147,7 +147,7 @@ class SlaveSensor(
         self._attr_unique_id = entry.get(CONF_UNIQUE_ID)
         if self._attr_unique_id:
             self._attr_unique_id = f"{self._attr_unique_id}_{idx}"
-        self._attr_device_info = device_info
+        self.device_entry = device_entry
         self._attr_available = False
         self._result_inx = idx
         super().__init__(coordinator)

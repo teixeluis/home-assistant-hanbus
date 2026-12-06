@@ -42,8 +42,8 @@ from homeassistant.const import (
     CONF_UNIT_OF_MEASUREMENT,
     Platform,
 )
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers import config_validation as cv
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import config_validation as cv, device_registry as dr
 from homeassistant.helpers.issue_registry import IssueSeverity, async_create_issue
 from homeassistant.helpers.typing import ConfigType
 
@@ -342,12 +342,54 @@ async def async_setup_entry(hass: HomeAssistant, entry: HanbusConfigEntry) -> bo
     if not await hub.async_setup():
         return False
 
+    hub.device = _async_setup_hub_device(hass, entry, hub)
     entry.runtime_data = hub
     hass.data.setdefault(DATA_MODBUS_HUBS, {})[hub.name] = hub
 
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS_LIST)
     return True
+
+
+@callback
+def _async_setup_hub_device(
+    hass: HomeAssistant, entry: HanbusConfigEntry, hub: ModbusHub
+) -> dr.DeviceEntry:
+    """Register the hub device on the config entry itself, not on a subentry.
+
+    Entities from every subentry link to this device through ``device_entry``,
+    so adding them never moves the device between subentries. Devices created
+    by earlier versions were attached to a subentry; move those back here.
+    """
+    device_registry = dr.async_get(hass)
+    device_info = {
+        "identifiers": {(DOMAIN, entry.entry_id)},
+        "name": hub.name,
+        "manufacturer": "HANbus",
+        "model": hub.config_type.upper(),
+    }
+    device = device_registry.async_get_device(identifiers=device_info["identifiers"])
+    if device is None:
+        return device_registry.async_get_or_create(
+            config_entry_id=entry.entry_id, config_subentry_id=None, **device_info
+        )
+
+    subentries = device.config_entries_subentries.get(entry.entry_id, set())
+    if None not in subentries:
+        device = device_registry.async_update_device(
+            device.id,
+            add_config_entry_id=entry.entry_id,
+            add_config_subentry_id=None,
+        ) or device
+    for subentry_id in subentries - {None}:
+        device = device_registry.async_update_device(
+            device.id,
+            remove_config_entry_id=entry.entry_id,
+            remove_config_subentry_id=subentry_id,
+        ) or device
+    return device_registry.async_update_device(
+        device.id, name=hub.name, model=device_info["model"]
+    ) or device
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: HanbusConfigEntry) -> bool:

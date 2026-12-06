@@ -30,6 +30,7 @@ from homeassistant.const import (
 from homeassistant.core import Event, HomeAssistant, ServiceCall
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.device_registry import DeviceEntry
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.util.hass_dict import HassKey
 
@@ -320,6 +321,7 @@ class ModbusHub:
         self.event_connected = asyncio.Event()
         self.hass = hass
         self.entry_id = entry_id
+        self.device: DeviceEntry | None = None
         self.name = client_config[CONF_NAME]
         self.config_type = client_config[CONF_TYPE]
         self._config_type = self.config_type
