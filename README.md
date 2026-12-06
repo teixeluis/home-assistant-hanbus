@@ -79,19 +79,24 @@ According to the HAN specification, if m (register size), is not an even number,
 
 ## Installation
 
-### HACS (recommended)
+### Marketplace (recommended)
 
-Have [HACS](https://hacs.xyz/) installed, this will allow you to update easily.
+Click on:
 
 <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=teixeluis&repository=home-assistant-hanbus&category=integration" target="_blank"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Open your Home Assistant instance and open a repository inside the Home Assistant Community Store." /></a>
 
-or go to <b>Hacs</b> and search for `HANbus`.
+Or go to Settings > Marketplace, and on the top right corner menu, click on "Custom repositories". Press the "Add from link" button, and input the address
+of this repository (https://github.com/teixeluis/home-assistant-hanbus).
+
+Then go back to the Marketplace main screen and search for `HANbus`. Install
+its latest version.
 
 ### Manual
 
-1. Locate the `custom_components` directory in your Home Assistant configuration directory. It may need to be created.
-2. Copy the `custom_components/hanbus` directory into the `custom_components` directory.
-3. Restart Home Assistant.
+1. Clone this repository in your Home Assistant instance
+2. Locate the `custom_components` directory in your Home Assistant configuration directory. It may need to be created.
+3. Copy the `custom_components/hanbus` directory into the `custom_components` directory.
+4. Restart Home Assistant.
 
 ## Configuration
 
@@ -105,10 +110,38 @@ HANbus is configured directly from the Home Assistant UI using the **Config Flow
 1. Go to **Settings** -> **Devices & services**.
 2. Click **+ Add integration** and search for **HANbus**.
 3. Enter a **Hub name** (e.g. `my_energy_meter`) and select the **Connection type** (`tcp`, `udp`, `rtuovertcp`, or `serial`). Leave **Create baseline E-Redes sensors** ticked to have the standard E-Redes HAN sensors (see [the table below](#example-edp--e-redes-han-sensor-registers)) created together with the hub.
-4. Enter your connection details:
+
+![HANbus Add Hub](docs/images/hanbus_add_hub.png)
+
+4. Click **Submit**.
+
+5. Network connection screen will appear. Enter your connection details:
    - **Network (`tcp` / `udp` / `rtuovertcp`)**: **Host / IP address**, **Port** (for example, Elfin EW11 gateways typically listen on port `9988`), and timing parameters (**Initial connection delay**, **Request timeout**, **Wait between messages (ms)**), pre-filled with `1` s, `5` s and `1000` ms respectively.
    - **Serial (`serial`)**: **Serial port** (e.g. `/dev/ttyUSB0`), **Method** (`rtu` or `ascii`), **Baud rate**, **Byte size**, **Parity**, **Stop bits**, and timing parameters.
+
+![Connection Details](docs/images/hanbus_connection.png)
+
 5. Click **Submit**.
+
+6. Finally if the connection to the meter is established, you will be asked to assign the integration to a given area:
+
+![Assign to area](docs/images/hanbus_assign_to_area.png)
+
+5. Click **Finish** and you are all set. 
+
+### Adding or configuring entities
+
+If you want, you can also add your own entity, in case you find another register or coil in the modbus interface of your meter which you would like to monitor, besides the set of entities that are  already pre-configured with this integration. Go to 
+the integration main screen end press one of the available buttons:
+
+![Add Entity](docs/images/hanbus_add_entity.png)
+
+You may also configure an existing entity by pressing its settings button, and 
+making changes through the form that is presented:
+
+![Edit Entity](docs/images/hanbus_edit_entity.png)
+
+### Gateway configuration
 
 If you are interested in details on how to configure an Elfin EW11 RS-485 gateway, check out:
 
