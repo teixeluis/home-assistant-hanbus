@@ -178,7 +178,7 @@ class ModbusBaseEntity(Entity):
 
 
 class ModbusStructEntity(ModbusBaseEntity, RestoreEntity):
-    """Base class representing a sensor/climate."""
+    """Base class representing a struct-decoded register sensor."""
 
     def __init__(self, hass: HomeAssistant, hub: ModbusHub, config: dict) -> None:
         """Initialize the switch."""

@@ -10,9 +10,7 @@ from typing import Any
 
 import voluptuous as vol
 
-from homeassistant.components.climate import HVACMode
 from homeassistant.const import (
-    CONF_ADDRESS,
     CONF_COMMAND_OFF,
     CONF_COMMAND_ON,
     CONF_COUNT,
@@ -22,7 +20,6 @@ from homeassistant.const import (
     CONF_PORT,
     CONF_SCAN_INTERVAL,
     CONF_STRUCTURE,
-    CONF_TEMPERATURE_UNIT,
     CONF_TIMEOUT,
     CONF_TYPE,
     Platform,
@@ -34,36 +31,18 @@ from .const import (
     CALL_TYPE_COIL,
     CALL_TYPE_REGISTER_HOLDING,
     CONF_DATA_TYPE,
-    CONF_FAN_MODE_VALUES,
-    CONF_HVAC_OFF_VALUE,
-    CONF_HVAC_ON_VALUE,
     CONF_INPUT_TYPE,
-    CONF_MAX_TEMP,
-    CONF_MIN_TEMP,
     CONF_NAN_VALUE,
     CONF_SCALE,
     CONF_SLAVE_COUNT,
-    CONF_STATE_CLOSED,
-    CONF_STATE_CLOSING,
-    CONF_STATE_OPEN,
-    CONF_STATE_OPENING,
-    CONF_STATUS_REGISTER_TYPE,
-    CONF_STEP,
     CONF_SWAP,
     CONF_SWAP_BYTE,
     CONF_SWAP_WORD,
     CONF_SWAP_WORD_BYTE,
-    CONF_SWING_MODE_VALUES,
-    CONF_TARGET_TEMP,
-    CONF_TARGET_TEMP_WRITE_REGISTERS,
     CONF_VIRTUAL_COUNT,
-    CONF_WRITE_REGISTERS,
     CONF_WRITE_TYPE,
     DEFAULT_HUB,
-    DEFAULT_HVAC_OFF_VALUE,
-    DEFAULT_HVAC_ON_VALUE,
     DEFAULT_SCAN_INTERVAL,
-    DEFAULT_TEMP_UNIT,
     DOMAIN,
     PLATFORMS,
     SERIAL,
@@ -215,26 +194,6 @@ def struct_validator(config: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def hvac_fixedsize_reglist_validator(value: Any) -> list:
-    """Check the number of registers for target temp. and coerce it to a list, if valid."""
-    if isinstance(value, int):
-        value = [value] * len(HVACMode)
-        return list(value)
-
-    if len(value) == len(HVACMode):
-        _rv = True
-        for svalue in value:
-            if isinstance(svalue, int) is False:
-                _rv = False
-                break
-        if _rv is True:
-            return list(value)
-
-    raise vol.Invalid(
-        f"Invalid target temp register. Required type: integer, allowed 1 or list of {len(HVACMode)} registers"
-    )
-
-
 def nan_validator(value: Any) -> int:
     """Convert nan string to number (can be hex string or int)."""
     if isinstance(value, int):
@@ -247,55 +206,6 @@ def nan_validator(value: Any) -> int:
         return int(value, 16)
     except (TypeError, ValueError) as err:
         raise vol.Invalid(f"invalid number {value}") from err
-
-
-def duplicate_fan_mode_validator(config: dict[str, Any]) -> dict:
-    """Control modbus climate fan mode values for duplicates."""
-    fan_modes: set[int] = set()
-    errors = []
-    for key, value in config[CONF_FAN_MODE_VALUES].items():
-        if value in fan_modes:
-            warn = f"Modbus fan mode {key} has a duplicate value {value}, not loaded, values must be unique!"
-            _LOGGER.warning(warn)
-            errors.append(key)
-        else:
-            fan_modes.add(value)
-
-    for key in reversed(errors):
-        del config[CONF_FAN_MODE_VALUES][key]
-    return config
-
-
-def duplicate_swing_mode_validator(config: dict[str, Any]) -> dict:
-    """Control modbus climate swing mode values for duplicates."""
-    swing_modes: set[int] = set()
-    errors = []
-    for key, value in config[CONF_SWING_MODE_VALUES].items():
-        if value in swing_modes:
-            warn = f"Modbus swing mode {key} has a duplicate value {value}, not loaded, values must be unique!"
-            _LOGGER.warning(warn)
-            errors.append(key)
-        else:
-            swing_modes.add(value)
-
-    for key in reversed(errors):
-        del config[CONF_SWING_MODE_VALUES][key]
-    return config
-
-
-def register_int_list_validator(value: Any) -> Any:
-    """Check if a register (CONF_ADRESS) is an int or a list having only 1 register."""
-    if isinstance(value, int) and value >= 0:
-        return value
-
-    if isinstance(value, list):
-        if (len(value) == 1) and isinstance(value[0], int) and value[0] >= 0:
-            return value
-
-    raise vol.Invalid(
-        f"Invalid {CONF_ADDRESS} register for fan/swing mode."
-        "Required type: positive integer, allowed 1 or list of 1 register."
-    )
 
 
 def validate_modbus(
@@ -460,38 +370,10 @@ def normalize_entity_config(
         config.setdefault(CONF_INPUT_TYPE, CALL_TYPE_COIL)
         return config
 
-    if platform in (Platform.SWITCH, Platform.LIGHT, Platform.FAN):
+    if platform == Platform.SWITCH:
         config.setdefault(CONF_WRITE_TYPE, CALL_TYPE_REGISTER_HOLDING)
         config.setdefault(CONF_COMMAND_OFF, 0x00)
         config.setdefault(CONF_COMMAND_ON, 0x01)
         return config
-
-    if platform == Platform.COVER:
-        config.setdefault(CONF_INPUT_TYPE, CALL_TYPE_REGISTER_HOLDING)
-        config.setdefault(CONF_STATE_CLOSED, 0)
-        config.setdefault(CONF_STATE_CLOSING, 3)
-        config.setdefault(CONF_STATE_OPEN, 1)
-        config.setdefault(CONF_STATE_OPENING, 2)
-        config.setdefault(CONF_STATUS_REGISTER_TYPE, CALL_TYPE_REGISTER_HOLDING)
-        return config
-
-    if platform == Platform.CLIMATE:
-        config.setdefault(CONF_INPUT_TYPE, CALL_TYPE_REGISTER_HOLDING)
-        config.setdefault(CONF_DATA_TYPE, DataType.INT16.value)
-        config.setdefault(CONF_SCALE, 1.0)
-        config.setdefault(CONF_OFFSET, 0.0)
-        config.setdefault(CONF_TARGET_TEMP_WRITE_REGISTERS, False)
-        config.setdefault(CONF_MAX_TEMP, 35)
-        config.setdefault(CONF_MIN_TEMP, 5)
-        config.setdefault(CONF_STEP, 0.5)
-        config.setdefault(CONF_TEMPERATURE_UNIT, DEFAULT_TEMP_UNIT)
-        config.setdefault(CONF_HVAC_ON_VALUE, DEFAULT_HVAC_ON_VALUE)
-        config.setdefault(CONF_HVAC_OFF_VALUE, DEFAULT_HVAC_OFF_VALUE)
-        config.setdefault(CONF_WRITE_REGISTERS, False)
-        if CONF_TARGET_TEMP in config:
-            config[CONF_TARGET_TEMP] = hvac_fixedsize_reglist_validator(
-                config[CONF_TARGET_TEMP]
-            )
-        return struct_validator(config)
 
     return config

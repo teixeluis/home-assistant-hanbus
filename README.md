@@ -104,9 +104,9 @@ HANbus is configured directly from the Home Assistant UI using the **Config Flow
 
 1. Go to **Settings** -> **Devices & services**.
 2. Click **+ Add integration** and search for **HANbus**.
-3. Enter a **Hub name** (e.g. `my_energy_meter`) and select the **Connection type** (`tcp`, `udp`, `rtuovertcp`, or `serial`).
+3. Enter a **Hub name** (e.g. `my_energy_meter`) and select the **Connection type** (`tcp`, `udp`, `rtuovertcp`, or `serial`). Leave **Create baseline E-Redes sensors** ticked to have the standard E-Redes HAN sensors (see [the table below](#example-edp--e-redes-han-sensor-registers)) created together with the hub.
 4. Enter your connection details:
-   - **Network (`tcp` / `udp` / `rtuovertcp`)**: **Host / IP address**, **Port** (for example, Elfin EW11 gateways typically listen on port `9988`), and optional timing parameters (**Initial connection delay**, **Request timeout**, **Wait between messages (ms)**).
+   - **Network (`tcp` / `udp` / `rtuovertcp`)**: **Host / IP address**, **Port** (for example, Elfin EW11 gateways typically listen on port `9988`), and timing parameters (**Initial connection delay**, **Request timeout**, **Wait between messages (ms)**), pre-filled with `1` s, `5` s and `1000` ms respectively.
    - **Serial (`serial`)**: **Serial port** (e.g. `/dev/ttyUSB0`), **Method** (`rtu` or `ascii`), **Baud rate**, **Byte size**, **Parity**, **Stop bits**, and timing parameters.
 5. Click **Submit**.
 
@@ -116,7 +116,7 @@ If you are interested in details on how to configure an Elfin EW11 RS-485 gatewa
 
 ### 2. Add Arbitrary Registers / Entities
 
-Once the hub is added, open the **HANbus** integration entry in **Settings** -> **Devices & services**. You can add any number of arbitrary registers or controls directly under the hub using subentries (**Add Sensor**, **Add Binary sensor**, **Add Switch**, **Add Light**, **Add Fan**, **Add Cover**, **Add Climate**).
+Once the hub is added, open the **HANbus** integration entry in **Settings** -> **Devices & services**. You can add any number of arbitrary registers or controls directly under the hub using subentries (**Add Sensor**, **Add Binary sensor**, **Add Switch**).
 
 For example, to add an EDP / E-Redes HAN sensor register:
 
@@ -134,7 +134,7 @@ Every part of your configuration can be edited later from the UI without editing
 
 ### Example EDP / E-Redes HAN Sensor Registers
 
-Look up additional registers in the [HAN specification document](docs/specs/DEF-C44-509.pdf) and configure them as **Sensor** subentries with `input_type: input` and `slave: 1`:
+The `energy` sensors also set **State class** `total_increasing`, so they can be used in the Energy dashboard. All of the registers below except `e_redes_tariff_l1` are created automatically when a hub is added with **Create baseline E-Redes sensors** ticked. Look up additional registers in the [HAN specification document](docs/specs/DEF-C44-509.pdf) and configure them as **Sensor** subentries with `input_type: input` and `slave: 1`:
 
 | Name | Address | Data Type | Count | Structure | Precision | Scale | Unit | Device Class | Scan Interval (s) |
 |:---|---:|:---|---:|:---|---:|---:|:---|:---|---:|
@@ -142,7 +142,7 @@ Look up additional registers in the [HAN specification document](docs/specs/DEF-
 | `e_redes_voltage` | 108 | `uint16` | — | — | 1 | 0.1 | `V` | `voltage` | 15 |
 | `e_redes_current` | 109 | `uint16` | — | — | 1 | 0.1 | `A` | `current` | 15 |
 | `e_redes_active_power` | 121 | `custom` | 1 | `>L` | 1 | 1 | `W` | `power` | 15 |
-| `e_redes_power_factor` | 123 | `uint16` | — | — | 3 | 0.001 | `%` | `power_factor` | 30 |
+| `e_redes_power_factor` | 123 | `uint16` | — | — | 3 | 0.001 | — | `power_factor` | 30 |
 | `e_redes_frequency` | 127 | `uint16` | — | — | 1 | 0.1 | `Hz` | — | 30 |
 | `e_redes_total_off_peak` | 38 | `custom` | 1 | `>L` | 3 | 0.001 | `kWh` | `energy` | 30 |
 | `e_redes_total_peak` | 39 | `custom` | 1 | `>L` | 3 | 0.001 | `kWh` | `energy` | 30 |

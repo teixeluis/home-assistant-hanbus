@@ -8,7 +8,6 @@ from typing import Any
 import voluptuous as vol
 
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass
-from homeassistant.components.cover import CoverDeviceClass
 from homeassistant.components.sensor import (
     CONF_STATE_CLASS,
     SensorDeviceClass,
@@ -40,7 +39,6 @@ from homeassistant.const import (
     CONF_SCAN_INTERVAL,
     CONF_SLAVE,
     CONF_STRUCTURE,
-    CONF_TEMPERATURE_UNIT,
     CONF_TIMEOUT,
     CONF_TYPE,
     CONF_UNIQUE_ID,
@@ -59,50 +57,11 @@ from .const import (
     CALL_TYPE_X_COILS,
     CALL_TYPE_X_REGISTER_HOLDINGS,
     CONF_BAUDRATE,
-    CONF_BRIGHTNESS_REGISTER,
     CONF_BYTESIZE,
-    CONF_COLOR_TEMP_REGISTER,
     CONF_DATA_TYPE,
     CONF_DEVICE_ADDRESS,
-    CONF_FAN_MODE_AUTO,
-    CONF_FAN_MODE_DIFFUSE,
-    CONF_FAN_MODE_FOCUS,
-    CONF_FAN_MODE_HIGH,
-    CONF_FAN_MODE_LOW,
-    CONF_FAN_MODE_MEDIUM,
-    CONF_FAN_MODE_MIDDLE,
-    CONF_FAN_MODE_OFF,
-    CONF_FAN_MODE_ON,
-    CONF_FAN_MODE_REGISTER,
-    CONF_FAN_MODE_TOP,
-    CONF_FAN_MODE_VALUES,
-    CONF_HVAC_ACTION_COOLING,
-    CONF_HVAC_ACTION_DEFROSTING,
-    CONF_HVAC_ACTION_DRYING,
-    CONF_HVAC_ACTION_FAN,
-    CONF_HVAC_ACTION_HEATING,
-    CONF_HVAC_ACTION_IDLE,
-    CONF_HVAC_ACTION_OFF,
-    CONF_HVAC_ACTION_PREHEATING,
-    CONF_HVAC_ACTION_REGISTER,
-    CONF_HVAC_ACTION_VALUES,
-    CONF_HVAC_MODE_AUTO,
-    CONF_HVAC_MODE_COOL,
-    CONF_HVAC_MODE_DRY,
-    CONF_HVAC_MODE_FAN_ONLY,
-    CONF_HVAC_MODE_HEAT,
-    CONF_HVAC_MODE_HEAT_COOL,
-    CONF_HVAC_MODE_OFF,
-    CONF_HVAC_MODE_REGISTER,
-    CONF_HVAC_MODE_VALUES,
-    CONF_HVAC_OFF_VALUE,
-    CONF_HVAC_ON_VALUE,
-    CONF_HVAC_ONOFF_COIL,
-    CONF_HVAC_ONOFF_REGISTER,
     CONF_INPUT_TYPE,
-    CONF_MAX_TEMP,
     CONF_MAX_VALUE,
-    CONF_MIN_TEMP,
     CONF_MIN_VALUE,
     CONF_MSG_WAIT,
     CONF_NAN_VALUE,
@@ -110,47 +69,28 @@ from .const import (
     CONF_PRECISION,
     CONF_SCALE,
     CONF_SLAVE_COUNT,
-    CONF_STATE_CLOSED,
-    CONF_STATE_CLOSING,
     CONF_STATE_OFF,
     CONF_STATE_ON,
-    CONF_STATE_OPEN,
-    CONF_STATE_OPENING,
-    CONF_STATUS_REGISTER,
-    CONF_STATUS_REGISTER_TYPE,
-    CONF_STEP,
     CONF_STOPBITS,
     CONF_SWAP,
     CONF_SWAP_BYTE,
     CONF_SWAP_WORD,
     CONF_SWAP_WORD_BYTE,
-    CONF_SWING_MODE_REGISTER,
-    CONF_SWING_MODE_SWING_BOTH,
-    CONF_SWING_MODE_SWING_HORIZ,
-    CONF_SWING_MODE_SWING_OFF,
-    CONF_SWING_MODE_SWING_ON,
-    CONF_SWING_MODE_SWING_VERT,
-    CONF_SWING_MODE_VALUES,
-    CONF_TARGET_TEMP,
-    CONF_TARGET_TEMP_WRITE_REGISTERS,
     CONF_VERIFY,
     CONF_VIRTUAL_COUNT,
-    CONF_WRITE_REGISTERS,
     CONF_WRITE_TYPE,
     CONF_ZERO_SUPPRESS,
     DEFAULT_BAUDRATE,
     DEFAULT_BYTESIZE,
     DEFAULT_DELAY,
     DEFAULT_HUB,
-    DEFAULT_HVAC_OFF_VALUE,
-    DEFAULT_HVAC_ON_VALUE,
     DEFAULT_METHOD,
+    DEFAULT_MSG_WAIT,
     DEFAULT_PARITY,
     DEFAULT_PORT,
     DEFAULT_SCAN_INTERVAL,
     DEFAULT_SLAVE,
     DEFAULT_STOPBITS,
-    DEFAULT_TEMP_UNIT,
     DEFAULT_TIMEOUT,
     DOMAIN,
     PLATFORMS,
@@ -161,25 +101,14 @@ from .const import (
     DataType,
 )
 from .modbus import async_test_connection
-from .validators import (
-    duplicate_fan_mode_validator,
-    duplicate_swing_mode_validator,
-    hvac_fixedsize_reglist_validator,
-    nan_validator,
-    struct_validator,
-)
+from .default_sensors import DEFAULT_SENSORS
+from .validators import nan_validator, struct_validator
 
 SECTION_ADVANCED = "advanced"
 SECTION_VERIFY = "verify"
-SECTION_HVAC_MODE = "hvac_mode"
-SECTION_HVAC_ACTION = "hvac_action"
-SECTION_FAN_MODE = "fan_mode"
-SECTION_SWING_MODE = "swing_mode"
 
 CONF_VERIFY_ENABLED = "verify_enabled"
-CONF_CONFIGURE_ADVANCED_REGISTERS = "configure_advanced_registers"
-CONF_HVAC_ONOFF_TYPE = "hvac_onoff_type"
-CONF_HVAC_ONOFF_ADDRESS = "hvac_onoff_address"
+CONF_ADD_DEFAULT_SENSORS = "add_default_sensors"
 
 CONNECTION_TYPES = [TCP, UDP, RTUOVERTCP, SERIAL]
 SERIAL_METHODS = ["rtu", "ascii"]
@@ -209,7 +138,6 @@ VERIFY_INPUT_TYPES = [
     CALL_TYPE_X_COILS,
     CALL_TYPE_X_REGISTER_HOLDINGS,
 ]
-COVER_INPUT_TYPES = [CALL_TYPE_REGISTER_HOLDING, CALL_TYPE_COIL]
 DATA_TYPE_OPTIONS = [dt.value for dt in DataType]
 SWAP_OPTIONS = [CONF_SWAP_BYTE, CONF_SWAP_WORD, CONF_SWAP_WORD_BYTE]
 
@@ -223,7 +151,6 @@ SENSOR_ADVANCED_KEYS = {
     CONF_UNIQUE_ID,
 }
 BINARY_ADVANCED_KEYS = {CONF_VIRTUAL_COUNT, CONF_UNIQUE_ID}
-CLIMATE_STRUCT_ADVANCED_KEYS = {CONF_SWAP, CONF_UNIQUE_ID}
 
 INT_FIELDS = {
     CONF_PORT,
@@ -241,18 +168,6 @@ INT_FIELDS = {
     CONF_VIRTUAL_COUNT,
     CONF_COMMAND_ON,
     CONF_COMMAND_OFF,
-    CONF_BRIGHTNESS_REGISTER,
-    CONF_COLOR_TEMP_REGISTER,
-    CONF_MIN_TEMP,
-    CONF_MAX_TEMP,
-    CONF_STATE_OPEN,
-    CONF_STATE_CLOSED,
-    CONF_STATE_OPENING,
-    CONF_STATE_CLOSING,
-    CONF_STATUS_REGISTER,
-    CONF_HVAC_ON_VALUE,
-    CONF_HVAC_OFF_VALUE,
-    CONF_HVAC_ONOFF_ADDRESS,
 }
 
 FLOAT_FIELDS = {
@@ -261,51 +176,7 @@ FLOAT_FIELDS = {
     CONF_MIN_VALUE,
     CONF_MAX_VALUE,
     CONF_ZERO_SUPPRESS,
-    CONF_STEP,
 }
-
-HVAC_MODE_KEYS = [
-    CONF_HVAC_MODE_OFF,
-    CONF_HVAC_MODE_HEAT,
-    CONF_HVAC_MODE_COOL,
-    CONF_HVAC_MODE_HEAT_COOL,
-    CONF_HVAC_MODE_AUTO,
-    CONF_HVAC_MODE_DRY,
-    CONF_HVAC_MODE_FAN_ONLY,
-]
-
-HVAC_ACTION_KEYS = [
-    CONF_HVAC_ACTION_COOLING,
-    CONF_HVAC_ACTION_DEFROSTING,
-    CONF_HVAC_ACTION_DRYING,
-    CONF_HVAC_ACTION_FAN,
-    CONF_HVAC_ACTION_HEATING,
-    CONF_HVAC_ACTION_IDLE,
-    CONF_HVAC_ACTION_OFF,
-    CONF_HVAC_ACTION_PREHEATING,
-]
-
-FAN_MODE_KEYS = [
-    CONF_FAN_MODE_ON,
-    CONF_FAN_MODE_OFF,
-    CONF_FAN_MODE_AUTO,
-    CONF_FAN_MODE_LOW,
-    CONF_FAN_MODE_MEDIUM,
-    CONF_FAN_MODE_HIGH,
-    CONF_FAN_MODE_TOP,
-    CONF_FAN_MODE_MIDDLE,
-    CONF_FAN_MODE_FOCUS,
-    CONF_FAN_MODE_DIFFUSE,
-]
-
-SWING_MODE_KEYS = [
-    CONF_SWING_MODE_SWING_ON,
-    CONF_SWING_MODE_SWING_OFF,
-    CONF_SWING_MODE_SWING_HORIZ,
-    CONF_SWING_MODE_SWING_VERT,
-    CONF_SWING_MODE_SWING_BOTH,
-]
-
 
 def _int_box(min_val: int = 0, max_val: int = 65535) -> selector.NumberSelector:
     """Create an integer number box selector."""
@@ -397,9 +268,33 @@ def _hub_options_schema() -> vol.Schema:
         {
             vol.Optional(CONF_DELAY, default=DEFAULT_DELAY): _int_box(0, 600),
             vol.Optional(CONF_TIMEOUT, default=DEFAULT_TIMEOUT): _int_box(1, 120),
-            vol.Optional(CONF_MSG_WAIT): _int_box(0, 60000),
+            vol.Optional(CONF_MSG_WAIT, default=DEFAULT_MSG_WAIT): _int_box(
+                0, 60000
+            ),
         }
     )
+
+
+def _hub_options_from_input(cleaned: dict[str, Any]) -> dict[str, Any]:
+    """Build hub timing options from cleaned form input, falling back to defaults."""
+    return {
+        CONF_DELAY: cleaned.get(CONF_DELAY, DEFAULT_DELAY),
+        CONF_TIMEOUT: cleaned.get(CONF_TIMEOUT, DEFAULT_TIMEOUT),
+        CONF_MSG_WAIT: cleaned.get(CONF_MSG_WAIT, DEFAULT_MSG_WAIT),
+    }
+
+
+def _default_sensor_subentries() -> list[ConfigSubentryData]:
+    """Return the baseline E-Redes sensor subentries for a new hub."""
+    return [
+        ConfigSubentryData(
+            data=dict(sensor),
+            subentry_type=Platform.SENSOR.value,
+            title=sensor[CONF_NAME],
+            unique_id=None,
+        )
+        for sensor in DEFAULT_SENSORS
+    ]
 
 
 def _network_schema(include_options: bool) -> vol.Schema:
@@ -511,8 +406,8 @@ def _binary_sensor_schema() -> vol.Schema:
     )
 
 
-def _toggle_schema(platform: Platform) -> vol.Schema:
-    """Return schema for switch, light, or fan subentries."""
+def _switch_schema() -> vol.Schema:
+    """Return schema for switch subentries."""
     fields: dict[Any, Any] = {
         vol.Required(CONF_NAME): selector.TextSelector(),
         vol.Required(CONF_ADDRESS): _int_box(0, 65535),
@@ -526,19 +421,9 @@ def _toggle_schema(platform: Platform) -> vol.Schema:
             0, 86400
         ),
     }
-    if platform == Platform.SWITCH:
-        fields[vol.Optional(CONF_DEVICE_CLASS)] = _dropdown(
-            [dc.value for dc in SwitchDeviceClass], custom_value=True, sort=True
-        )
-    elif platform == Platform.LIGHT:
-        fields.update(
-            {
-                vol.Optional(CONF_BRIGHTNESS_REGISTER): _int_box(0, 65535),
-                vol.Optional(CONF_COLOR_TEMP_REGISTER): _int_box(0, 65535),
-                vol.Optional(CONF_MIN_TEMP): _int_box(1000, 10000),
-                vol.Optional(CONF_MAX_TEMP): _int_box(1000, 10000),
-            }
-        )
+    fields[vol.Optional(CONF_DEVICE_CLASS)] = _dropdown(
+        [dc.value for dc in SwitchDeviceClass], custom_value=True, sort=True
+    )
     fields[vol.Optional(CONF_UNIQUE_ID)] = selector.TextSelector()
     fields[vol.Required(SECTION_VERIFY)] = section(
         vol.Schema(
@@ -556,137 +441,6 @@ def _toggle_schema(platform: Platform) -> vol.Schema:
     return vol.Schema(fields)
 
 
-def _cover_schema() -> vol.Schema:
-    """Return schema for cover subentries."""
-    return vol.Schema(
-        {
-            vol.Required(CONF_NAME): selector.TextSelector(),
-            vol.Required(CONF_ADDRESS): _int_box(0, 65535),
-            vol.Optional(CONF_SLAVE, default=DEFAULT_SLAVE): _int_box(0, 255),
-            vol.Optional(CONF_INPUT_TYPE, default=CALL_TYPE_REGISTER_HOLDING): _dropdown(
-                COVER_INPUT_TYPES
-            ),
-            vol.Optional(CONF_DEVICE_CLASS): _dropdown(
-                [dc.value for dc in CoverDeviceClass], custom_value=True, sort=True
-            ),
-            vol.Optional(CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL): _int_box(
-                0, 86400
-            ),
-            vol.Optional(CONF_STATE_OPEN, default=1): _int_box(0, 65535),
-            vol.Optional(CONF_STATE_CLOSED, default=0): _int_box(0, 65535),
-            vol.Optional(CONF_STATE_OPENING, default=2): _int_box(0, 65535),
-            vol.Optional(CONF_STATE_CLOSING, default=3): _int_box(0, 65535),
-            vol.Optional(CONF_STATUS_REGISTER): _int_box(0, 65535),
-            vol.Optional(
-                CONF_STATUS_REGISTER_TYPE, default=CALL_TYPE_REGISTER_HOLDING
-            ): _dropdown(REGISTER_INPUT_TYPES),
-            vol.Optional(CONF_UNIQUE_ID): selector.TextSelector(),
-        }
-    )
-
-
-def _climate_base_schema() -> vol.Schema:
-    """Return schema for core climate thermostat settings."""
-    return vol.Schema(
-        {
-            vol.Required(CONF_NAME): selector.TextSelector(),
-            vol.Required(CONF_ADDRESS): _int_box(0, 65535),
-            vol.Required(CONF_TARGET_TEMP): selector.TextSelector(),
-            vol.Optional(CONF_SLAVE, default=DEFAULT_SLAVE): _int_box(0, 255),
-            vol.Optional(CONF_INPUT_TYPE, default=CALL_TYPE_REGISTER_HOLDING): _dropdown(
-                REGISTER_INPUT_TYPES
-            ),
-            vol.Optional(CONF_DATA_TYPE, default=DataType.INT16.value): _dropdown(
-                DATA_TYPE_OPTIONS
-            ),
-            vol.Optional(CONF_COUNT): _int_box(1, 128),
-            vol.Optional(CONF_STRUCTURE): selector.TextSelector(),
-            vol.Optional(CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL): _int_box(
-                0, 86400
-            ),
-            vol.Optional(CONF_TEMPERATURE_UNIT, default=DEFAULT_TEMP_UNIT): _dropdown(
-                ["C", "F"]
-            ),
-            vol.Optional(CONF_MIN_TEMP, default=5): _int_box(-50, 100),
-            vol.Optional(CONF_MAX_TEMP, default=35): _int_box(-50, 100),
-            vol.Optional(CONF_STEP, default=0.5): _float_box(0.1),
-            vol.Optional(CONF_PRECISION): _int_box(0, 10),
-            vol.Optional(CONF_SCALE, default=1.0): _float_box(),
-            vol.Optional(CONF_OFFSET, default=0.0): _float_box(),
-            vol.Optional(
-                CONF_TARGET_TEMP_WRITE_REGISTERS, default=False
-            ): selector.BooleanSelector(),
-            vol.Required(SECTION_ADVANCED): section(
-                vol.Schema(
-                    {
-                        vol.Optional(CONF_SWAP): _dropdown(SWAP_OPTIONS),
-                        vol.Optional(CONF_UNIQUE_ID): selector.TextSelector(),
-                    }
-                ),
-                {"collapsed": True},
-            ),
-            vol.Optional(
-                CONF_CONFIGURE_ADVANCED_REGISTERS, default=False
-            ): selector.BooleanSelector(),
-        }
-    )
-
-
-def _climate_registers_schema() -> vol.Schema:
-    """Return schema for optional climate HVAC mode/action/fan/swing registers."""
-    mode_fields: dict[Any, Any] = {
-        vol.Optional(CONF_ADDRESS): _int_box(0, 65535),
-        vol.Optional(CONF_WRITE_REGISTERS, default=False): selector.BooleanSelector(),
-    }
-    for key in HVAC_MODE_KEYS:
-        mode_fields[vol.Optional(key)] = selector.TextSelector()
-
-    action_fields: dict[Any, Any] = {
-        vol.Optional(CONF_ADDRESS): _int_box(0, 65535),
-        vol.Optional(CONF_INPUT_TYPE, default=CALL_TYPE_REGISTER_HOLDING): _dropdown(
-            REGISTER_INPUT_TYPES
-        ),
-    }
-    for key in HVAC_ACTION_KEYS:
-        action_fields[vol.Optional(key)] = selector.TextSelector()
-
-    fan_fields: dict[Any, Any] = {vol.Optional(CONF_ADDRESS): _int_box(0, 65535)}
-    for key in FAN_MODE_KEYS:
-        fan_fields[vol.Optional(key)] = _int_box(0, 65535)
-
-    swing_fields: dict[Any, Any] = {vol.Optional(CONF_ADDRESS): _int_box(0, 65535)}
-    for key in SWING_MODE_KEYS:
-        swing_fields[vol.Optional(key)] = _int_box(0, 65535)
-
-    return vol.Schema(
-        {
-            vol.Optional(CONF_HVAC_ONOFF_TYPE, default="none"): _dropdown(
-                ["none", "register", "coil"]
-            ),
-            vol.Optional(CONF_HVAC_ONOFF_ADDRESS): _int_box(0, 65535),
-            vol.Optional(CONF_HVAC_ON_VALUE, default=DEFAULT_HVAC_ON_VALUE): _int_box(
-                0, 65535
-            ),
-            vol.Optional(CONF_HVAC_OFF_VALUE, default=DEFAULT_HVAC_OFF_VALUE): _int_box(
-                0, 65535
-            ),
-            vol.Optional(CONF_WRITE_REGISTERS, default=False): selector.BooleanSelector(),
-            vol.Required(SECTION_HVAC_MODE): section(
-                vol.Schema(mode_fields), {"collapsed": True}
-            ),
-            vol.Required(SECTION_HVAC_ACTION): section(
-                vol.Schema(action_fields), {"collapsed": True}
-            ),
-            vol.Required(SECTION_FAN_MODE): section(
-                vol.Schema(fan_fields), {"collapsed": True}
-            ),
-            vol.Required(SECTION_SWING_MODE): section(
-                vol.Schema(swing_fields), {"collapsed": True}
-            ),
-        }
-    )
-
-
 class HanbusConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle a config flow for HANbus."""
 
@@ -695,6 +449,7 @@ class HanbusConfigFlow(ConfigFlow, domain=DOMAIN):
     def __init__(self) -> None:
         """Initialize config flow state."""
         self._hub_step_data: dict[str, Any] = {}
+        self._add_default_sensors: bool = True
 
     @staticmethod
     @callback
@@ -712,10 +467,6 @@ class HanbusConfigFlow(ConfigFlow, domain=DOMAIN):
             Platform.SENSOR.value: SensorSubentryFlow,
             Platform.BINARY_SENSOR.value: BinarySensorSubentryFlow,
             Platform.SWITCH.value: SwitchSubentryFlow,
-            Platform.LIGHT.value: LightSubentryFlow,
-            Platform.FAN.value: FanSubentryFlow,
-            Platform.COVER.value: CoverSubentryFlow,
-            Platform.CLIMATE.value: ClimateSubentryFlow,
         }
 
     def _find_duplicate_hub(
@@ -749,6 +500,9 @@ class HanbusConfigFlow(ConfigFlow, domain=DOMAIN):
                 errors[CONF_NAME] = dup_err
             else:
                 self._hub_step_data = {CONF_NAME: name, CONF_TYPE: conn_type}
+                self._add_default_sensors = user_input.get(
+                    CONF_ADD_DEFAULT_SENSORS, True
+                )
                 if conn_type == SERIAL:
                     return await self.async_step_serial()
                 return await self.async_step_network()
@@ -757,9 +511,25 @@ class HanbusConfigFlow(ConfigFlow, domain=DOMAIN):
             {
                 vol.Required(CONF_NAME, default=DEFAULT_HUB): selector.TextSelector(),
                 vol.Required(CONF_TYPE, default=TCP): _dropdown(CONNECTION_TYPES),
+                vol.Optional(
+                    CONF_ADD_DEFAULT_SENSORS, default=True
+                ): selector.BooleanSelector(),
             }
         )
         return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
+
+    def _create_hub_entry(
+        self, data: dict[str, Any], options: dict[str, Any]
+    ) -> ConfigFlowResult:
+        """Create the hub entry, with the baseline sensors if requested."""
+        return self.async_create_entry(
+            title=data[CONF_NAME],
+            data=data,
+            options=options,
+            subentries=(
+                _default_sensor_subentries() if self._add_default_sensors else []
+            ),
+        )
 
     async def async_step_network(
         self, user_input: dict[str, Any] | None = None
@@ -773,23 +543,14 @@ class HanbusConfigFlow(ConfigFlow, domain=DOMAIN):
                 CONF_HOST: cleaned[CONF_HOST].strip(),
                 CONF_PORT: cleaned[CONF_PORT],
             }
-            options: dict[str, Any] = {
-                CONF_DELAY: cleaned.get(CONF_DELAY, DEFAULT_DELAY),
-                CONF_TIMEOUT: cleaned.get(CONF_TIMEOUT, DEFAULT_TIMEOUT),
-            }
-            if CONF_MSG_WAIT in cleaned and cleaned[CONF_MSG_WAIT] > 0:
-                options[CONF_MSG_WAIT] = cleaned[CONF_MSG_WAIT]
+            options = _hub_options_from_input(cleaned)
 
             if dup_err := self._find_duplicate_hub(endpoint_key=_hub_endpoint_key(data)):
                 errors["base"] = dup_err
             elif not await async_test_connection({**data, **options}):
                 errors["base"] = "cannot_connect"
             else:
-                return self.async_create_entry(
-                    title=data[CONF_NAME],
-                    data=data,
-                    options=options,
-                )
+                return self._create_hub_entry(data, options)
 
         return self.async_show_form(
             step_id="network",
@@ -814,23 +575,14 @@ class HanbusConfigFlow(ConfigFlow, domain=DOMAIN):
                 CONF_PARITY: cleaned[CONF_PARITY],
                 CONF_STOPBITS: cleaned[CONF_STOPBITS],
             }
-            options: dict[str, Any] = {
-                CONF_DELAY: cleaned.get(CONF_DELAY, DEFAULT_DELAY),
-                CONF_TIMEOUT: cleaned.get(CONF_TIMEOUT, DEFAULT_TIMEOUT),
-            }
-            if CONF_MSG_WAIT in cleaned and cleaned[CONF_MSG_WAIT] > 0:
-                options[CONF_MSG_WAIT] = cleaned[CONF_MSG_WAIT]
+            options = _hub_options_from_input(cleaned)
 
             if dup_err := self._find_duplicate_hub(endpoint_key=_hub_endpoint_key(data)):
                 errors["base"] = dup_err
             elif not await async_test_connection({**data, **options}):
                 errors["base"] = "cannot_connect"
             else:
-                return self.async_create_entry(
-                    title=data[CONF_NAME],
-                    data=data,
-                    options=options,
-                )
+                return self._create_hub_entry(data, options)
 
         return self.async_show_form(
             step_id="serial",
@@ -1031,7 +783,7 @@ def _strip_computed_fields(
 ) -> dict[str, Any]:
     """Strip validator-computed fields before storing an entity in subentry data."""
     data = copy.deepcopy(dict(entity_conf))
-    if platform in (Platform.SENSOR, Platform.CLIMATE):
+    if platform == Platform.SENSOR:
         data_type = data.get(CONF_DATA_TYPE, DataType.INT16.value)
         if hasattr(data_type, "value"):
             data_type = data_type.value
@@ -1054,13 +806,7 @@ class HanbusOptionsFlow(OptionsFlow):
         """Manage hub communication options."""
         if user_input is not None:
             cleaned = _coerce_and_clean(user_input, keep_int_port=True)
-            options_data: dict[str, Any] = {
-                CONF_DELAY: cleaned.get(CONF_DELAY, DEFAULT_DELAY),
-                CONF_TIMEOUT: cleaned.get(CONF_TIMEOUT, DEFAULT_TIMEOUT),
-            }
-            if CONF_MSG_WAIT in cleaned and cleaned[CONF_MSG_WAIT] > 0:
-                options_data[CONF_MSG_WAIT] = cleaned[CONF_MSG_WAIT]
-            return self.async_create_entry(data=options_data)
+            return self.async_create_entry(data=_hub_options_from_input(cleaned))
 
         schema = self.add_suggested_values_to_schema(
             _hub_options_schema(), self.config_entry.options
@@ -1251,25 +997,27 @@ class BinarySensorSubentryFlow(BaseHanbusSubentryFlow):
         )
 
 
-class BaseToggleSubentryFlow(BaseHanbusSubentryFlow):
-    """Shared subentry flow for switch, light, and fan platforms."""
+class SwitchSubentryFlow(BaseHanbusSubentryFlow):
+    """Subentry flow for Modbus switch entities."""
+
+    platform = Platform.SWITCH
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> SubentryFlowResult:
-        """Add a new toggle entity subentry."""
+        """Add a new switch subentry."""
         return await self._async_handle_step(user_input, is_reconfigure=False)
 
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> SubentryFlowResult:
-        """Reconfigure an existing toggle entity subentry."""
+        """Reconfigure an existing switch subentry."""
         return await self._async_handle_step(user_input, is_reconfigure=True)
 
     async def _async_handle_step(
         self, user_input: dict[str, Any] | None, *, is_reconfigure: bool
     ) -> SubentryFlowResult:
-        """Validate and save toggle entity configuration."""
+        """Validate and save switch configuration."""
         errors: dict[str, str] = {}
         if user_input is not None:
             raw_main = dict(user_input)
@@ -1324,344 +1072,10 @@ class BaseToggleSubentryFlow(BaseHanbusSubentryFlow):
                         verify_sec[list_key] = _format_int_list(verify_data[list_key])
             suggested = {**base, SECTION_VERIFY: verify_sec}
 
-        schema = self.add_suggested_values_to_schema(
-            _toggle_schema(self.platform), suggested
-        )
+        schema = self.add_suggested_values_to_schema(_switch_schema(), suggested)
         return self.async_show_form(
             step_id="reconfigure" if is_reconfigure else "user",
             data_schema=schema,
             errors=errors,
         )
 
-
-class SwitchSubentryFlow(BaseToggleSubentryFlow):
-    """Subentry flow for Modbus switch entities."""
-
-    platform = Platform.SWITCH
-
-
-class LightSubentryFlow(BaseToggleSubentryFlow):
-    """Subentry flow for Modbus light entities."""
-
-    platform = Platform.LIGHT
-
-
-class FanSubentryFlow(BaseToggleSubentryFlow):
-    """Subentry flow for Modbus fan entities."""
-
-    platform = Platform.FAN
-
-
-class CoverSubentryFlow(BaseHanbusSubentryFlow):
-    """Subentry flow for configuring a Modbus cover."""
-
-    platform = Platform.COVER
-
-    async def async_step_user(
-        self, user_input: dict[str, Any] | None = None
-    ) -> SubentryFlowResult:
-        """Add a new cover subentry."""
-        return await self._async_handle_step(user_input, is_reconfigure=False)
-
-    async def async_step_reconfigure(
-        self, user_input: dict[str, Any] | None = None
-    ) -> SubentryFlowResult:
-        """Reconfigure an existing cover subentry."""
-        return await self._async_handle_step(user_input, is_reconfigure=True)
-
-    async def _async_handle_step(
-        self, user_input: dict[str, Any] | None, *, is_reconfigure: bool
-    ) -> SubentryFlowResult:
-        """Validate and save cover configuration."""
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            cleaned = _coerce_and_clean(user_input)
-            cleaned[CONF_NAME] = cleaned.get(CONF_NAME, "").strip()
-            if self._validate_unique_name(
-                cleaned[CONF_NAME], errors, is_reconfigure=is_reconfigure
-            ):
-                return self._finish(
-                    cleaned[CONF_NAME], cleaned, is_reconfigure=is_reconfigure
-                )
-
-        suggested: dict[str, Any] = {}
-        if user_input is not None:
-            suggested = user_input
-        elif is_reconfigure:
-            suggested = self._base_suggested_data(self._get_reconfigure_subentry())
-
-        schema = self.add_suggested_values_to_schema(_cover_schema(), suggested)
-        return self.async_show_form(
-            step_id="reconfigure" if is_reconfigure else "user",
-            data_schema=schema,
-            errors=errors,
-        )
-
-
-class ClimateSubentryFlow(BaseHanbusSubentryFlow):
-    """Subentry flow for configuring a Modbus climate thermostat."""
-
-    platform = Platform.CLIMATE
-
-    def __init__(self) -> None:
-        """Initialize climate subentry flow state."""
-        super().__init__()
-        self._climate_base_data: dict[str, Any] = {}
-        self._is_reconfigure: bool = False
-
-    async def async_step_user(
-        self, user_input: dict[str, Any] | None = None
-    ) -> SubentryFlowResult:
-        """Add a new climate subentry."""
-        self._is_reconfigure = False
-        return await self._async_handle_base(user_input)
-
-    async def async_step_reconfigure(
-        self, user_input: dict[str, Any] | None = None
-    ) -> SubentryFlowResult:
-        """Reconfigure an existing climate subentry."""
-        self._is_reconfigure = True
-        return await self._async_handle_base(user_input)
-
-    async def _async_handle_base(
-        self, user_input: dict[str, Any] | None
-    ) -> SubentryFlowResult:
-        """Handle Step 1 of climate configuration."""
-        errors: dict[str, str] = {}
-        error_detail = ""
-
-        if user_input is not None:
-            raw_input = dict(user_input)
-            configure_adv = bool(raw_input.pop(CONF_CONFIGURE_ADVANCED_REGISTERS, False))
-            raw_input.update(raw_input.pop(SECTION_ADVANCED, {}))
-            cleaned = _coerce_and_clean(raw_input)
-            cleaned[CONF_NAME] = cleaned.get(CONF_NAME, "").strip()
-
-            if self._validate_unique_name(
-                cleaned[CONF_NAME], errors, is_reconfigure=self._is_reconfigure
-            ):
-                try:
-                    target_regs = _parse_int_list_str(cleaned[CONF_TARGET_TEMP])
-                    cleaned[CONF_TARGET_TEMP] = (
-                        target_regs[0] if len(target_regs) == 1 else target_regs
-                    )
-                    hvac_fixedsize_reglist_validator(cleaned[CONF_TARGET_TEMP])
-                except (ValueError, vol.Invalid) as err:
-                    errors[CONF_TARGET_TEMP] = "invalid_target_temp"
-                    error_detail = str(err)
-
-                if not errors:
-                    try:
-                        struct_validator(copy.deepcopy(cleaned))
-                    except vol.Invalid as err:
-                        error_detail = str(err)
-                        msg = error_detail.lower()
-                        if "`count`" in msg:
-                            errors[CONF_COUNT] = "invalid_struct"
-                        elif "`structure`" in msg or "structure format" in msg:
-                            errors[CONF_STRUCTURE] = "invalid_struct"
-                        else:
-                            errors["base"] = "invalid_struct"
-
-                if not errors:
-                    self._climate_base_data = cleaned
-                    if configure_adv:
-                        return await self.async_step_climate_registers()
-                    return self._finish(
-                        cleaned[CONF_NAME], cleaned, is_reconfigure=self._is_reconfigure
-                    )
-
-        suggested: dict[str, Any] = {}
-        if user_input is not None:
-            suggested = user_input
-        elif self._is_reconfigure:
-            base = self._base_suggested_data(self._get_reconfigure_subentry())
-            if CONF_TARGET_TEMP in base:
-                base[CONF_TARGET_TEMP] = _format_int_list(base[CONF_TARGET_TEMP])
-            has_adv = any(
-                k in base
-                for k in (
-                    CONF_HVAC_ONOFF_COIL,
-                    CONF_HVAC_ONOFF_REGISTER,
-                    CONF_HVAC_MODE_REGISTER,
-                    CONF_HVAC_ACTION_REGISTER,
-                    CONF_FAN_MODE_REGISTER,
-                    CONF_SWING_MODE_REGISTER,
-                )
-            )
-            adv = {
-                k: base.pop(k) for k in list(base) if k in CLIMATE_STRUCT_ADVANCED_KEYS
-            }
-            suggested = {
-                **base,
-                SECTION_ADVANCED: adv,
-                CONF_CONFIGURE_ADVANCED_REGISTERS: has_adv,
-            }
-
-        schema = self.add_suggested_values_to_schema(_climate_base_schema(), suggested)
-        return self.async_show_form(
-            step_id="reconfigure" if self._is_reconfigure else "user",
-            data_schema=schema,
-            errors=errors,
-            description_placeholders={"error_detail": error_detail},
-        )
-
-    async def async_step_climate_registers(
-        self, user_input: dict[str, Any] | None = None
-    ) -> SubentryFlowResult:
-        """Handle Step 2 of climate configuration (optional mode/action/fan/swing)."""
-        errors: dict[str, str] = {}
-
-        if user_input is not None:
-            data = copy.deepcopy(self._climate_base_data)
-            onoff_type = user_input.get(CONF_HVAC_ONOFF_TYPE, "none")
-            onoff_addr = user_input.get(CONF_HVAC_ONOFF_ADDRESS)
-            if onoff_type != "none" and onoff_addr is not None:
-                if onoff_type == "coil":
-                    data[CONF_HVAC_ONOFF_COIL] = int(onoff_addr)
-                else:
-                    data[CONF_HVAC_ONOFF_REGISTER] = int(onoff_addr)
-                    data[CONF_HVAC_ON_VALUE] = int(
-                        user_input.get(CONF_HVAC_ON_VALUE, DEFAULT_HVAC_ON_VALUE)
-                    )
-                    data[CONF_HVAC_OFF_VALUE] = int(
-                        user_input.get(CONF_HVAC_OFF_VALUE, DEFAULT_HVAC_OFF_VALUE)
-                    )
-                    data[CONF_WRITE_REGISTERS] = bool(
-                        user_input.get(CONF_WRITE_REGISTERS, False)
-                    )
-
-            mode_sec = user_input.get(SECTION_HVAC_MODE, {})
-            if mode_sec.get(CONF_ADDRESS) is not None:
-                mode_values: dict[str, Any] = {}
-                for key in HVAC_MODE_KEYS:
-                    if key in mode_sec and str(mode_sec[key]).strip():
-                        try:
-                            parsed = _parse_int_list_str(mode_sec[key])
-                            mode_values[key] = parsed[0] if len(parsed) == 1 else parsed
-                        except ValueError:
-                            errors["base"] = "invalid_int_list"
-                data[CONF_HVAC_MODE_REGISTER] = {
-                    CONF_ADDRESS: int(mode_sec[CONF_ADDRESS]),
-                    CONF_WRITE_REGISTERS: bool(
-                        mode_sec.get(CONF_WRITE_REGISTERS, False)
-                    ),
-                    CONF_HVAC_MODE_VALUES: mode_values,
-                }
-
-            action_sec = user_input.get(SECTION_HVAC_ACTION, {})
-            if action_sec.get(CONF_ADDRESS) is not None:
-                action_values: dict[str, Any] = {}
-                for key in HVAC_ACTION_KEYS:
-                    if key in action_sec and str(action_sec[key]).strip():
-                        try:
-                            parsed = _parse_int_list_str(action_sec[key])
-                            action_values[key] = (
-                                parsed[0] if len(parsed) == 1 else parsed
-                            )
-                        except ValueError:
-                            errors["base"] = "invalid_int_list"
-                data[CONF_HVAC_ACTION_REGISTER] = {
-                    CONF_ADDRESS: int(action_sec[CONF_ADDRESS]),
-                    CONF_INPUT_TYPE: action_sec.get(
-                        CONF_INPUT_TYPE, CALL_TYPE_REGISTER_HOLDING
-                    ),
-                    CONF_HVAC_ACTION_VALUES: action_values,
-                }
-
-            fan_sec = user_input.get(SECTION_FAN_MODE, {})
-            if fan_sec.get(CONF_ADDRESS) is not None:
-                fan_values = {
-                    key: int(fan_sec[key])
-                    for key in FAN_MODE_KEYS
-                    if fan_sec.get(key) is not None
-                }
-                fan_conf = {
-                    CONF_ADDRESS: int(fan_sec[CONF_ADDRESS]),
-                    CONF_FAN_MODE_VALUES: fan_values,
-                }
-                data[CONF_FAN_MODE_REGISTER] = duplicate_fan_mode_validator(fan_conf)
-
-            swing_sec = user_input.get(SECTION_SWING_MODE, {})
-            if swing_sec.get(CONF_ADDRESS) is not None:
-                swing_values = {
-                    key: int(swing_sec[key])
-                    for key in SWING_MODE_KEYS
-                    if swing_sec.get(key) is not None
-                }
-                swing_conf = {
-                    CONF_ADDRESS: int(swing_sec[CONF_ADDRESS]),
-                    CONF_SWING_MODE_VALUES: swing_values,
-                }
-                data[CONF_SWING_MODE_REGISTER] = duplicate_swing_mode_validator(
-                    swing_conf
-                )
-
-            if not errors:
-                return self._finish(
-                    data[CONF_NAME], data, is_reconfigure=self._is_reconfigure
-                )
-
-        suggested: dict[str, Any] = {}
-        if user_input is not None:
-            suggested = user_input
-        elif self._is_reconfigure:
-            existing = dict(self._get_reconfigure_subentry().data)
-            if CONF_HVAC_ONOFF_COIL in existing:
-                suggested[CONF_HVAC_ONOFF_TYPE] = "coil"
-                suggested[CONF_HVAC_ONOFF_ADDRESS] = existing[CONF_HVAC_ONOFF_COIL]
-            elif CONF_HVAC_ONOFF_REGISTER in existing:
-                suggested[CONF_HVAC_ONOFF_TYPE] = "register"
-                suggested[CONF_HVAC_ONOFF_ADDRESS] = existing[CONF_HVAC_ONOFF_REGISTER]
-            suggested[CONF_HVAC_ON_VALUE] = existing.get(
-                CONF_HVAC_ON_VALUE, DEFAULT_HVAC_ON_VALUE
-            )
-            suggested[CONF_HVAC_OFF_VALUE] = existing.get(
-                CONF_HVAC_OFF_VALUE, DEFAULT_HVAC_OFF_VALUE
-            )
-            suggested[CONF_WRITE_REGISTERS] = existing.get(CONF_WRITE_REGISTERS, False)
-
-            if mode_cfg := existing.get(CONF_HVAC_MODE_REGISTER):
-                mode_sec = {
-                    CONF_ADDRESS: mode_cfg[CONF_ADDRESS],
-                    CONF_WRITE_REGISTERS: mode_cfg.get(CONF_WRITE_REGISTERS, False),
-                }
-                for key, val in mode_cfg.get(CONF_HVAC_MODE_VALUES, {}).items():
-                    mode_sec[key] = _format_int_list(val)
-                suggested[SECTION_HVAC_MODE] = mode_sec
-
-            if action_cfg := existing.get(CONF_HVAC_ACTION_REGISTER):
-                action_sec = {
-                    CONF_ADDRESS: action_cfg[CONF_ADDRESS],
-                    CONF_INPUT_TYPE: action_cfg.get(
-                        CONF_INPUT_TYPE, CALL_TYPE_REGISTER_HOLDING
-                    ),
-                }
-                for key, val in action_cfg.get(CONF_HVAC_ACTION_VALUES, {}).items():
-                    action_sec[key] = _format_int_list(val)
-                suggested[SECTION_HVAC_ACTION] = action_sec
-
-            if fan_cfg := existing.get(CONF_FAN_MODE_REGISTER):
-                addr = fan_cfg[CONF_ADDRESS]
-                fan_sec = {
-                    CONF_ADDRESS: addr[0] if isinstance(addr, list) else addr,
-                    **fan_cfg.get(CONF_FAN_MODE_VALUES, {}),
-                }
-                suggested[SECTION_FAN_MODE] = fan_sec
-
-            if swing_cfg := existing.get(CONF_SWING_MODE_REGISTER):
-                addr = swing_cfg[CONF_ADDRESS]
-                swing_sec = {
-                    CONF_ADDRESS: addr[0] if isinstance(addr, list) else addr,
-                    **swing_cfg.get(CONF_SWING_MODE_VALUES, {}),
-                }
-                suggested[SECTION_SWING_MODE] = swing_sec
-
-        schema = self.add_suggested_values_to_schema(
-            _climate_registers_schema(), suggested
-        )
-        return self.async_show_form(
-            step_id="climate_registers",
-            data_schema=schema,
-            errors=errors,
-        )
