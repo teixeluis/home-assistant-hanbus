@@ -163,6 +163,10 @@ If you are not familiar with Python struct formats (such as `>L` or `>HBBBBBBBhB
 
 [Python struct](https://docs.python.org/3/library/struct.html)
 
+### Converting the clock register to a date/time
+
+The `e_redes_clock` register decodes to a list of values such as `2026,12,6,7,12,27,44,255,-32768,0` (year, month, day, weekday, hour, minute, second, hundredths, deviation, clock status). To get a proper date/time instead, open the sensor's **Reconfigure** form and set **Value conversion** to **Date/time (E-Redes clock)**. The sensor then becomes a `timestamp` sensor (e.g. `2026-12-06T12:27:44+00:00`, interpreted as UTC). The conversion requires the `custom` data type and cannot be combined with a unit, state class or virtual count.
+
 Once configured, your newly created entities will appear under the HANbus hub device:
 
 ![Entities](docs/images/entities.png)

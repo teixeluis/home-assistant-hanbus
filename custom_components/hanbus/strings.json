@@ -131,11 +131,13 @@
             "state_class": "State class",
             "precision": "Decimal precision",
             "scale": "Scale multiplier",
-            "offset": "Offset"
+            "offset": "Offset",
+            "conversion": "Value conversion"
           },
           "data_description": {
             "count": "Required for 'custom' and 'string' data types (number of registers to request, e.g. 1 for HANbus custom registers). Leave empty for standard numeric types.",
-            "structure": "Required for 'custom' data type: Python struct format string (e.g. >L, >HBBBBBBBhB, >Bx, 10s). Leave empty for non-custom types."
+            "structure": "Required for 'custom' data type: Python struct format string (e.g. >L, >HBBBBBBBhB, >Bx, 10s). Leave empty for non-custom types.",
+            "conversion": "Optionally convert the decoded value. 'Date/time' turns an E-Redes clock register (e.g. 2026,12,6,7,12,27,44,255,-32768,0) into a timestamp sensor; requires the 'custom' data type and no unit, state class or virtual count. The device class is set to timestamp automatically."
           },
           "sections": {
             "advanced": {
@@ -172,11 +174,13 @@
             "state_class": "State class",
             "precision": "Decimal precision",
             "scale": "Scale multiplier",
-            "offset": "Offset"
+            "offset": "Offset",
+            "conversion": "Value conversion"
           },
           "data_description": {
             "count": "Required for 'custom' and 'string' data types. Clear this field when using standard numeric types.",
-            "structure": "Required for 'custom' data type (e.g. >L, >HBBBBBBBhB, 10s). Clear this field when using non-custom types."
+            "structure": "Required for 'custom' data type (e.g. >L, >HBBBBBBBhB, 10s). Clear this field when using non-custom types.",
+            "conversion": "Optionally convert the decoded value. 'Date/time' turns an E-Redes clock register (e.g. 2026,12,6,7,12,27,44,255,-32768,0) into a timestamp sensor; requires the 'custom' data type and no unit, state class or virtual count. The device class is set to timestamp automatically."
           },
           "sections": {
             "advanced": {
@@ -198,7 +202,9 @@
         "duplicate_entity_name": "A sensor with this name already exists on this hub.",
         "invalid_entity_name": "Name cannot be empty.",
         "invalid_nan_value": "Invalid NaN value ({error_detail}).",
-        "invalid_struct": "Invalid data type / count / structure configuration: {error_detail}"
+        "invalid_struct": "Invalid data type / count / structure configuration: {error_detail}",
+        "conversion_requires_custom": "Date/time conversion requires the 'custom' data type (e.g. structure >HBBBBBBBhB).",
+        "conversion_datetime_conflict": "Date/time conversion cannot be combined with a unit of measurement, state class or virtual count."
       },
       "abort": {
         "reconfigure_successful": "Sensor updated."
@@ -422,6 +428,14 @@
     "no_entities": {
       "title": "Modbus {sub_1} contain no entities, entry not loaded.",
       "description": "Please add at least one entity to Modbus {sub_1} in your configuration.yaml file and restart Home Assistant to fix this issue."
+    }
+  },
+  "selector": {
+    "conversion": {
+      "options": {
+        "none": "None",
+        "datetime": "Date/time (E-Redes clock)"
+      }
     }
   }
 }

@@ -58,6 +58,7 @@ from .const import (
     CALL_TYPE_X_REGISTER_HOLDINGS,
     CONF_BAUDRATE,
     CONF_BYTESIZE,
+    CONF_CONVERSION,
     CONF_DATA_TYPE,
     CONF_DEVICE_ADDRESS,
     CONF_INPUT_TYPE,
@@ -98,6 +99,7 @@ from .const import (
     SERIAL,
     TCP,
     UDP,
+    Conversion,
     DataType,
 )
 from .modbus import async_test_connection
@@ -139,6 +141,7 @@ VERIFY_INPUT_TYPES = [
     CALL_TYPE_X_REGISTER_HOLDINGS,
 ]
 DATA_TYPE_OPTIONS = [dt.value for dt in DataType]
+CONVERSION_OPTIONS = [conv.value for conv in Conversion]
 SWAP_OPTIONS = [CONF_SWAP_BYTE, CONF_SWAP_WORD, CONF_SWAP_WORD_BYTE]
 
 SENSOR_ADVANCED_KEYS = {
@@ -202,17 +205,22 @@ def _float_box(min_val: float | None = None) -> selector.NumberSelector:
 
 
 def _dropdown(
-    options: list[str], *, custom_value: bool = False, sort: bool = False
+    options: list[str],
+    *,
+    custom_value: bool = False,
+    sort: bool = False,
+    translation_key: str | None = None,
 ) -> selector.SelectSelector:
     """Create a dropdown select selector."""
-    return selector.SelectSelector(
-        selector.SelectSelectorConfig(
-            options=options,
-            mode=selector.SelectSelectorMode.DROPDOWN,
-            custom_value=custom_value,
-            sort=sort,
-        )
+    config = selector.SelectSelectorConfig(
+        options=options,
+        mode=selector.SelectSelectorMode.DROPDOWN,
+        custom_value=custom_value,
+        sort=sort,
     )
+    if translation_key is not None:
+        config["translation_key"] = translation_key
+    return selector.SelectSelector(config)
 
 
 def _coerce_and_clean(
@@ -357,6 +365,9 @@ def _sensor_schema() -> vol.Schema:
             vol.Optional(CONF_PRECISION): _int_box(0, 10),
             vol.Optional(CONF_SCALE, default=1.0): _float_box(),
             vol.Optional(CONF_OFFSET, default=0.0): _float_box(),
+            vol.Optional(CONF_CONVERSION, default=Conversion.NONE.value): _dropdown(
+                CONVERSION_OPTIONS, translation_key=CONF_CONVERSION
+            ),
             vol.Required(SECTION_ADVANCED): section(
                 vol.Schema(
                     {
@@ -797,6 +808,21 @@ def _strip_computed_fields(
     return data
 
 
+def _validate_conversion(cleaned: dict[str, Any], errors: dict[str, str]) -> None:
+    """Check the value conversion fits the rest of the sensor configuration."""
+    if cleaned.get(CONF_CONVERSION, Conversion.NONE) == Conversion.NONE:
+        cleaned.pop(CONF_CONVERSION, None)
+        return
+    if cleaned.get(CONF_DATA_TYPE) != DataType.CUSTOM:
+        errors[CONF_CONVERSION] = "conversion_requires_custom"
+    elif (
+        CONF_UNIT_OF_MEASUREMENT in cleaned
+        or CONF_STATE_CLASS in cleaned
+        or CONF_VIRTUAL_COUNT in cleaned
+    ):
+        errors[CONF_CONVERSION] = "conversion_datetime_conflict"
+
+
 class HanbusOptionsFlow(OptionsFlow):
     """Handle hub runtime options flow (delay, timeout, message_wait_milliseconds)."""
 
@@ -849,7 +875,8 @@ class BaseHanbusSubentryFlow(ConfigSubentryFlow):
     ) -> SubentryFlowResult:
         """Create or update the subentry."""
         if is_reconfigure:
-            return self.async_update_reload_and_abort(
+            # The hub's update listener reloads the entry when a subentry changes.
+            return self.async_update_and_abort(
                 self._get_entry(),
                 self._get_reconfigure_subentry(),
                 title=title,
@@ -921,6 +948,9 @@ class SensorSubentryFlow(BaseHanbusSubentryFlow):
                             errors[CONF_STRUCTURE] = "invalid_struct"
                         else:
                             errors["base"] = "invalid_struct"
+
+                if not errors:
+                    _validate_conversion(cleaned, errors)
 
                 if not errors:
                     return self._finish(

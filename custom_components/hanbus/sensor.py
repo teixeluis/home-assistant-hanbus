@@ -7,6 +7,7 @@ from typing import Any
 from homeassistant.components.sensor import (
     CONF_STATE_CLASS,
     RestoreSensor,
+    SensorDeviceClass,
     SensorEntity,
 )
 from homeassistant.const import (
@@ -25,7 +26,14 @@ from homeassistant.helpers.update_coordinator import (
 )
 
 from . import HanbusConfigEntry
-from .const import _LOGGER, CONF_SLAVE_COUNT, CONF_VIRTUAL_COUNT
+from .const import (
+    _LOGGER,
+    CONF_CONVERSION,
+    CONF_SLAVE_COUNT,
+    CONF_VIRTUAL_COUNT,
+    Conversion,
+)
+from .converters import convert_value
 from .entity import ModbusStructEntity
 from .modbus import ModbusHub
 from .validators import normalize_entity_config
@@ -74,6 +82,11 @@ class ModbusRegisterSensor(ModbusStructEntity, RestoreSensor, SensorEntity):
         self._attr_native_unit_of_measurement = entry.get(CONF_UNIT_OF_MEASUREMENT)
         self._attr_state_class = entry.get(CONF_STATE_CLASS)
         self._attr_device_class = entry.get(CONF_DEVICE_CLASS)
+        self._conversion = entry.get(CONF_CONVERSION, Conversion.NONE)
+        if self._conversion == Conversion.DATETIME:
+            self._attr_device_class = SensorDeviceClass.TIMESTAMP
+            self._attr_native_unit_of_measurement = None
+            self._attr_state_class = None
 
     async def async_setup_slaves(
         self,
@@ -106,6 +119,13 @@ class ModbusRegisterSensor(ModbusStructEntity, RestoreSensor, SensorEntity):
         state = await self.async_get_last_sensor_data()
         if state:
             self._attr_native_value = state.native_value
+            if self._conversion == Conversion.DATETIME and isinstance(
+                state.native_value, str
+            ):
+                # Restored from before the conversion was enabled.
+                self._attr_native_value = convert_value(
+                    self._conversion, state.native_value
+                )
 
     async def _async_update(self) -> None:
         """Update the state of the sensor."""
@@ -113,12 +133,21 @@ class ModbusRegisterSensor(ModbusStructEntity, RestoreSensor, SensorEntity):
             self._device_address, self._address, self._count, self._input_type
         )
         if raw_result is None:
+            if self._attr_available:
+                _LOGGER.warning(
+                    "%s: no valid response from device %s address %s, marking unavailable",
+                    self.name,
+                    self._device_address,
+                    self._address,
+                )
             self._attr_available = False
             self._attr_native_value = None
             if self._coordinator:
                 self._coordinator.async_set_updated_data(None)
             self.async_write_ha_state()
             return
+        if not self._attr_available:
+            _LOGGER.info("%s: device responding again", self.name)
         self._attr_available = True
         result = self.unpack_structure_result(raw_result.registers)
         if self._coordinator:
@@ -139,7 +168,7 @@ class ModbusRegisterSensor(ModbusStructEntity, RestoreSensor, SensorEntity):
                 result_array = (self._slave_count + 1) * [None]
                 self._coordinator.async_set_updated_data(result_array)
         else:
-            self._attr_native_value = result
+            self._attr_native_value = convert_value(self._conversion, result)
         self.async_write_ha_state()
 
 

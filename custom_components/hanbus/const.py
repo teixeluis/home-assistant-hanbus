@@ -14,6 +14,7 @@ from homeassistant.const import (
 # configuration names
 CONF_BAUDRATE = "baudrate"
 CONF_BYTESIZE = "bytesize"
+CONF_CONVERSION = "conversion"
 CONF_DATA_TYPE = "data_type"
 CONF_DEVICE_ADDRESS = "device_address"
 CONF_INPUT_TYPE = "input_type"
@@ -66,6 +67,13 @@ class DataType(str, Enum):
     FLOAT16 = "float16"
     FLOAT32 = "float32"
     FLOAT64 = "float64"
+
+
+class Conversion(str, Enum):
+    """Optional conversion of a decoded register value."""
+
+    NONE = "none"
+    DATETIME = "datetime"
 
 
 # call types

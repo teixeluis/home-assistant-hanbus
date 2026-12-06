@@ -440,6 +440,8 @@ class ModbusHub:
             error = f"Error: device: {slave} address: {address} -> pymodbus returned isError True"
             self._log_error(error)
             return None
+        # A success ends the error streak, so the next failure is logged again.
+        self._last_log_error = ""
         return result
 
     async def async_pb_call(
