@@ -114,7 +114,7 @@ HANbus is configured directly from the Home Assistant UI using the **Config Flow
 2. Click **+ Add integration** and search for **HANbus**.
 3. Enter a **Hub name** (e.g. `my_energy_meter`) and select the **Connection type** (`tcp`, `udp`, `rtuovertcp`, or `serial`). Leave **Create baseline E-Redes sensors** ticked to have the standard E-Redes HAN sensors (see [the table below](#example-edp--e-redes-han-sensor-registers)) created together with the hub.
 
-![HANbus Add Hub](docs/images/hanbus_add_hub.png)
+<img src="docs/images/hanbus_add_hub.png" alt="HANbus Add Hub" width="70%">
 
 4. Click **Submit**.
 
@@ -122,13 +122,13 @@ HANbus is configured directly from the Home Assistant UI using the **Config Flow
    - **Network (`tcp` / `udp` / `rtuovertcp`)**: **Host / IP address**, **Port** (for example, Elfin EW11 gateways typically listen on port `9988`), and timing parameters (**Initial connection delay**, **Request timeout**, **Wait between messages (ms)**), pre-filled with `1` s, `5` s and `1000` ms respectively.
    - **Serial (`serial`)**: **Serial port** (e.g. `/dev/ttyUSB0`), **Method** (`rtu` or `ascii`), **Baud rate**, **Byte size**, **Parity**, **Stop bits**, and timing parameters.
 
-![Connection Details](docs/images/hanbus_connection.png)
+<img src="docs/images/hanbus_connection.png" alt="Connection Details" width="70%">
 
 5. Click **Submit**.
 
 6. Finally if the connection to the meter is established, you will be asked to assign the integration to a given area:
 
-![Assign to area](docs/images/hanbus_assign_to_area.png)
+<img src="docs/images/hanbus_assign_to_area.png" alt="Assign to area" width="70%">
 
 5. Click **Finish** and you are all set. 
 
@@ -137,12 +137,12 @@ HANbus is configured directly from the Home Assistant UI using the **Config Flow
 If you want, you can also add your own entity, in case you find another register or coil in the modbus interface of your meter which you would like to monitor, besides the set of entities that are  already pre-configured with this integration. Go to 
 the integration main screen end press one of the available buttons:
 
-![Add Entity](docs/images/hanbus_add_entity.png)
+<img src="docs/images/hanbus_add_entity.png" alt="Add Entity" width="70%">
 
 You may also configure an existing entity by pressing its settings button, and 
 making changes through the form that is presented:
 
-![Edit Entity](docs/images/hanbus_edit_entity.png)
+<img src="docs/images/hanbus_edit_entity.png" alt="Edit Entity" width="70%">
 
 ### Gateway configuration
 
